@@ -117,6 +117,17 @@ pub struct AppState {
     /// Alloys the user typed in, and preset alloys added from the catalogue
     pub custom_materials: Vec<crate::materials::CustomMaterialInput>,
     pub preset_keys: Vec<String>,
+    /// Quality tab: PSW header and customer-specific requirements
+    pub quality: QualityPrefs,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct QualityPrefs {
+    pub csr: String,
+    pub part_no: String,
+    pub rev: String,
+    pub customer: String,
 }
 
 impl Default for AppState {
@@ -161,6 +172,7 @@ impl Default for AppState {
             scanned_spec: None,
             custom_materials: Vec::new(),
             preset_keys: Vec::new(),
+            quality: QualityPrefs::default(),
         }
     }
 }

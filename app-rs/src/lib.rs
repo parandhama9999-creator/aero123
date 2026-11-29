@@ -29,6 +29,7 @@ pub struct App {
     pub sizing: RefCell<screens::sizing::Local>,
     pub tooling: RefCell<screens::tooling::Local>,
     pub forging: RefCell<screens::forging::Local>,
+    pub quality: RefCell<screens::quality::Local>,
     toast_timer: Timer,
     intro_timer: Timer,
 }
@@ -52,6 +53,7 @@ impl App {
             sizing: RefCell::new(Default::default()),
             tooling: RefCell::new(Default::default()),
             forging: RefCell::new(Default::default()),
+            quality: RefCell::new(Default::default()),
             toast_timer: Timer::default(),
             intro_timer: Timer::default(),
         });
@@ -60,6 +62,7 @@ impl App {
         screens::catalog::wire(&app);
         screens::tooling::wire(&app);
         screens::forging::wire(&app);
+        screens::quality::wire(&app);
         app.apply_settings();
         app.recalc();
         Ok(app)
@@ -301,6 +304,7 @@ impl App {
             screens::sizing::refresh(self, &r);
             screens::tooling::refresh(self, &r);
             screens::forging::refresh(self, &r);
+            screens::quality::refresh(self, &r);
         }
     }
 
@@ -372,6 +376,10 @@ pub fn screenshot_setup(app: &AppRc, tab: i32, theme: i32, extra: &[String]) {
         }
         if e == "pricing" {
             app.ui.global::<Shell>().invoke_open_pricing();
+        }
+        if let Some(q) = e.strip_prefix("quality:") {
+            app.ui.global::<Quality>().set_section(q.parse().unwrap_or(0));
+            app.refresh();
         }
         if e == "3d" {
             app.ui.global::<Sizing>().set_view_3d(true);
