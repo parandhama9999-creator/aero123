@@ -1,7 +1,0 @@
-com.aistudio.aerofast.rust.android-rs-pngs-0 /home/user/aero123/android-rs/build/generated/res/pngs/debug
-com.aistudio.aerofast.rust.android-rs-updated_navigation_xml-1 /home/user/aero123/android-rs/build/generated/updated_navigation_xml/debug
-com.aistudio.aerofast.rust.android-rs-packageDebugResources-2 /home/user/aero123/android-rs/build/intermediates/incremental/debug/packageDebugResources/merged.dir
-com.aistudio.aerofast.rust.android-rs-packageDebugResources-3 /home/user/aero123/android-rs/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
-com.aistudio.aerofast.rust.android-rs-debug-4 /home/user/aero123/android-rs/build/intermediates/merged_res/debug/mergeDebugResources
-com.aistudio.aerofast.rust.android-rs-debug-5 /home/user/aero123/android-rs/src/debug/res
-com.aistudio.aerofast.rust.android-rs-main-6 /home/user/aero123/android-rs/src/main/res
