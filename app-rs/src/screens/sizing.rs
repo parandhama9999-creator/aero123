@@ -38,6 +38,13 @@ pub struct Local {
     filtered_materials: Vec<String>,
     thread_classes: Vec<&'static str>,
     grip_suggested: Option<f64>,
+    // Part drawing
+    view: Option<super::blueprint::View2d>,
+    bp_size: (f32, f32),
+    size_3d: (f32, f32),
+    rot_x: f32,
+    rot_y: f32,
+    scale_3d: f32,
 }
 
 impl Default for Local {
@@ -65,6 +72,12 @@ impl Default for Local {
             filtered_materials: Vec::new(),
             thread_classes: Vec::new(),
             grip_suggested: None,
+            view: None,
+            bp_size: (0.0, 0.0),
+            size_3d: (0.0, 0.0),
+            rot_x: -20.0,
+            rot_y: 35.0,
+            scale_3d: 1.0,
         }
     }
 }
@@ -383,6 +396,51 @@ pub fn refresh(app: &App, r: &FastenerCalculationResult) {
 
     // Thread limits
     limits(&st, &mut lo, &s, r);
+
+    // Part drawing
+    s.set_bp_title(format!("2D CAD BLUEPRINT: {}", r.fastener_type.label().to_uppercase()).into());
+    let dark = app.ui.global::<crate::Theme>().get_is_dark();
+    let v = *lo.view.get_or_insert(super::blueprint::View2d { scale: 1.0, pan_x: 0.0, pan_y: 0.0, rotation: 0.0, bright: !dark });
+    drop(lo);
+    drop(st);
+    let _ = v;
+    render_drawing(app, r);
+}
+
+/// Draws the part (2D or 3D, whichever is shown) at the size Slint gave it, in device pixels.
+pub fn render_drawing(app: &App, r: &FastenerCalculationResult) {
+    let s = app.ui.global::<Sizing>();
+    {
+        // Sizes recorded by the canvases themselves (they can appear before the callbacks are connected)
+        let mut lo = app.sizing.borrow_mut();
+        if s.get_bp_w() > 1.0 {
+            lo.bp_size = (s.get_bp_w(), s.get_bp_h());
+        }
+        if s.get_w3d() > 1.0 {
+            lo.size_3d = (s.get_w3d(), s.get_h3d());
+        }
+    }
+    let lo = app.sizing.borrow();
+    let sf = app.ui.window().scale_factor();
+    if let Some(v) = lo.view {
+        s.set_bp_zoom_text(format!("{}%", (v.scale * 100.0).round() as i32).into());
+        s.set_bp_angle(v.rotation);
+        s.set_bp_bright(v.bright);
+        if !s.get_view_3d() && lo.bp_size.0 > 1.0 {
+            let (w, h) = ((lo.bp_size.0 * sf) as u32, (lo.bp_size.1 * sf) as u32);
+            s.set_drawing(super::blueprint::draw_2d(r, w, h, &v).to_slint_image());
+        }
+    }
+    if s.get_view_3d() && lo.size_3d.0 > 1.0 {
+        let (w, h) = ((lo.size_3d.0 * sf) as u32, (lo.size_3d.1 * sf) as u32);
+        s.set_drawing_3d(super::blueprint::draw_3d(r, w, h, lo.rot_x, lo.rot_y, lo.scale_3d).to_slint_image());
+    }
+}
+
+fn redraw(app: &App) {
+    if let Some(r) = app.result() {
+        render_drawing(app, &r);
+    }
 }
 
 fn set_text(current: &SharedString, want: &str, set: impl FnOnce(SharedString)) {
@@ -1036,6 +1094,80 @@ pub fn wire(app: &std::rc::Rc<App>) {
         if let Some(r) = app.result() {
             gauge(&app.sizing.borrow(), &app.ui.global::<Sizing>(), &r);
         }
+    });
+    on!(on_view_changed, |app| {
+        redraw(&app);
+    });
+    on!(on_bp_size, |app, w: f32, h: f32| {
+        app.sizing.borrow_mut().bp_size = (w, h);
+        redraw(&app);
+    });
+    on!(on_size_3d, |app, w: f32, h: f32| {
+        app.sizing.borrow_mut().size_3d = (w, h);
+        redraw(&app);
+    });
+    on!(on_bp_zoom, |app, dir: i32| {
+        if let Some(v) = app.sizing.borrow_mut().view.as_mut() {
+            v.scale = (v.scale + 0.25 * dir as f32).clamp(0.4, 4.0);
+        }
+        redraw(&app);
+    });
+    on!(on_bp_rotate90, |app| {
+        if let Some(v) = app.sizing.borrow_mut().view.as_mut() {
+            v.rotation = (((v.rotation / 90.0).round() * 90.0 + 90.0) % 360.0).max(0.0);
+        }
+        redraw(&app);
+    });
+    on!(on_bp_paper, |app| {
+        if let Some(v) = app.sizing.borrow_mut().view.as_mut() {
+            v.bright = !v.bright;
+        }
+        redraw(&app);
+    });
+    on!(on_bp_reset, |app| {
+        if let Some(v) = app.sizing.borrow_mut().view.as_mut() {
+            v.scale = 1.0;
+            v.pan_x = 0.0;
+            v.pan_y = 0.0;
+            v.rotation = 0.0;
+        }
+        redraw(&app);
+    });
+    on!(on_bp_angle_changed, |app, a: f32| {
+        if let Some(v) = app.sizing.borrow_mut().view.as_mut() {
+            v.rotation = a;
+        }
+        redraw(&app);
+    });
+    on!(on_bp_pan, |app, dx: f32, dy: f32| {
+        let sf = app.ui.window().scale_factor();
+        if let Some(v) = app.sizing.borrow_mut().view.as_mut() {
+            v.pan_x += dx * sf;
+            v.pan_y += dy * sf;
+        }
+        redraw(&app);
+    });
+    on!(on_bp_pinch, |app, z: f32| {
+        if let Some(v) = app.sizing.borrow_mut().view.as_mut() {
+            v.scale = (v.scale * z).clamp(0.3, 5.0);
+        }
+        redraw(&app);
+    });
+    on!(on_drag_3d, |app, dx: f32, dy: f32| {
+        let sf = app.ui.window().scale_factor();
+        {
+            let mut lo = app.sizing.borrow_mut();
+            lo.rot_y += dx * sf * 0.4;
+            lo.rot_x = (lo.rot_x - dy * sf * 0.4).clamp(-85.0, 85.0);
+        }
+        redraw(&app);
+    });
+    on!(on_pinch_3d, |app, z: f32| {
+        {
+            let mut lo = app.sizing.borrow_mut();
+            lo.scale_3d = (lo.scale_3d * z).clamp(0.5, 2.5);
+        }
+        redraw(&app);
     });
     on!(on_copy_spec, |app| {
         if let Some(r) = app.result() {

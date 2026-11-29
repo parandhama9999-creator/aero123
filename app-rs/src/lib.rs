@@ -342,6 +342,10 @@ pub fn screenshot_setup(app: &AppRc, tab: i32, theme: i32, extra: &[String]) {
             app.state.borrow_mut().font_option = FONT_OPTIONS.get(n.parse::<usize>().unwrap_or(0)).map(|f| f.0).unwrap_or("ROBOTO_MONO").into();
             app.apply_settings();
         }
+        if e == "3d" {
+            app.ui.global::<Sizing>().set_view_3d(true);
+            app.refresh();
+        }
         if e == "disclaimer" {
             app.ui.set_disclaimer_visible(true);
         }

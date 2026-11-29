@@ -149,6 +149,14 @@ export global Sizing {
     in-out property <bool> view-3d;
     in property <image> drawing;
     in property <image> drawing-3d;
+    in property <string> bp-title;
+    in property <string> bp-zoom-text;
+    in property <float> bp-angle;
+    in property <bool> bp-bright: true;
+    in-out property <length> bp-w;
+    in-out property <length> bp-h;
+    in-out property <length> w3d;
+    in-out property <length> h3d;
 
     callback export-dxf();
     callback export-report();
@@ -171,8 +179,18 @@ export global Sizing {
     callback raw-edited();
     callback gauge-moved(float);
     callback gauge-typed(string);
-    callback drawing-size(length, length);
+    callback view-changed();
+    callback bp-zoom(int);
+    callback bp-rotate90();
+    callback bp-paper();
+    callback bp-reset();
+    callback bp-angle-changed(float);
+    callback bp-pan(length, length);
+    callback bp-pinch(float);
+    callback bp-size(length, length);
+    callback size-3d(length, length);
     callback drag-3d(length, length);
+    callback pinch-3d(float);
 }
 
 
@@ -643,6 +661,139 @@ component LimitsCard inherits Card {
     }
 }
 
+component IconBtn inherits Rectangle {
+    in property <image> icon;
+    in property <color> tint: Theme.text-main;
+    callback clicked;
+    width: 32px;
+    height: 32px;
+    border-radius: 16px;
+    background: ta.pressed ? Theme.accent.with-alpha(0.15) : transparent;
+    Image { source: root.icon; colorize: root.tint; width: 16px; height: 16px; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component BlueprintView inherits Card {
+    pad: 12px;
+    HorizontalLayout {
+        height: self.preferred-height;
+        spacing: 4px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Text { text: Sizing.bp-title; font-size: 10.5px; font-weight: 900; color: Theme.accent; wrap: word-wrap; }
+            Text { text: "✌️ 2-Finger Pinch Zoom • Double-Tap Reset • Drag Pan • Exact Fastener Geometry"; font-size: 9.5px; color: Theme.text-muted; wrap: word-wrap; }
+        }
+        IconBtn { icon: Icons.add; clicked => { Sizing.bp-zoom(1); } }
+        IconBtn { icon: Icons.remove; clicked => { Sizing.bp-zoom(-1); } }
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.bg-elevated;
+            width: zt.preferred-width + 12px;
+            height: zt.preferred-height + 4px;
+            zt := Text { text: Sizing.bp-zoom-text; font-size: 10px; font-weight: 700; color: Theme.text-main; }
+        }
+        IconBtn { icon: Icons.rotate-right; tint: Theme.accent2; clicked => { Sizing.bp-rotate90(); } }
+        IconBtn { icon: Sizing.bp-bright ? Icons.light-mode : Icons.dark-mode; tint: Theme.accent; clicked => { Sizing.bp-paper(); } }
+        IconBtn { icon: Icons.refresh; tint: Theme.accent; clicked => { Sizing.bp-reset(); } }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: "Angle: " + round(Sizing.bp-angle) + "°"; font-size: 10px; font-weight: 700; color: Theme.text-muted; vertical-alignment: center; }
+        Slider { minimum: 0; maximum: 360; value: Sizing.bp-angle; changed(v) => { Sizing.bp-angle-changed(v); } horizontal-stretch: 1; }
+    }
+    Rectangle {
+        height: 220px;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.border;
+        clip: true;
+        changed width => { Sizing.bp-w = self.width; Sizing.bp-h = self.height; Sizing.bp-size(self.width, self.height); }
+        init => { Sizing.bp-w = self.width; Sizing.bp-h = self.height; }
+        Image { source: Sizing.drawing; width: parent.width; height: parent.height; image-fit: fill; }
+        ScaleRotateGestureHandler {
+            property <float> last: 1;
+            started => { self.last = 1; }
+            updated => {
+                Sizing.bp-pinch(self.scale / self.last);
+                self.last = self.scale;
+            }
+            TouchArea {
+                property <length> px;
+                property <length> py;
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        self.px = self.mouse-x;
+                        self.py = self.mouse-y;
+                    }
+                }
+                moved => {
+                    Sizing.bp-pan(self.mouse-x - self.px, self.mouse-y - self.py);
+                    self.px = self.mouse-x;
+                    self.py = self.mouse-y;
+                }
+                double-clicked => { Sizing.bp-reset(); }
+            }
+        }
+    }
+}
+
+component Model3dView inherits Rectangle {
+    height: 300px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: #0F172A;
+    clip: true;
+    changed width => { Sizing.w3d = self.width; Sizing.h3d = self.height; Sizing.size-3d(self.width, self.height); }
+    init => { Sizing.w3d = self.width; Sizing.h3d = self.height; }
+    Image { source: Sizing.drawing-3d; width: parent.width; height: parent.height; image-fit: fill; }
+    ScaleRotateGestureHandler {
+        property <float> last: 1;
+        started => { self.last = 1; }
+        updated => {
+            Sizing.pinch-3d(self.scale / self.last);
+            self.last = self.scale;
+        }
+        TouchArea {
+            property <length> px;
+            property <length> py;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
+                    self.px = self.mouse-x;
+                    self.py = self.mouse-y;
+                }
+            }
+            moved => {
+                Sizing.drag-3d(self.mouse-x - self.px, self.mouse-y - self.py);
+                self.px = self.mouse-x;
+                self.py = self.mouse-y;
+            }
+        }
+    }
+    Rectangle {
+        x: 8px;
+        y: parent.height - self.height - 8px;
+        width: min(parent.width - 16px, bl.preferred-width);
+        height: bl.preferred-height;
+        border-radius: 8px;
+        background: #1E293BD9;
+        border-width: 1px;
+        border-color: #38BDF8;
+        bl := HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 4px;
+            Image { source: Icons.rotate-right; colorize: #38BDF8; width: 14px; height: 14px; }
+            Text { text: "3D CAD Model • Drag finger to 360° orbit rotate • Pinch to zoom"; font-size: 9.5px; font-weight: 700; color: white; overflow: elide; }
+        }
+    }
+}
+
 component DrawingCard inherits Card {
     pad: 10px;
     HorizontalLayout {
@@ -662,36 +813,13 @@ component DrawingCard inherits Card {
                     background: on ? Theme.accent : transparent;
                     width: st.preferred-width + 16px;
                     st := Text { text: t; font-size: 10px; font-weight: 700; color: on ? white : Theme.text-muted; }
-                    TouchArea { clicked => { Sizing.view-3d = i == 1; } }
+                    TouchArea { clicked => { Sizing.view-3d = i == 1; Sizing.view-changed(); } }
                 }
             }
         }
     }
-    img := Rectangle {
-        height: self.width * (Sizing.view-3d ? 0.85 : 1.25);
-        changed width => { Sizing.drawing-size(self.width, self.height); }
-        Image {
-            source: Sizing.view-3d ? Sizing.drawing-3d : Sizing.drawing;
-            width: parent.width;
-            height: parent.height;
-            image-fit: contain;
-        }
-        if Sizing.view-3d: TouchArea {
-            property <length> px;
-            property <length> py;
-            pointer-event(e) => {
-                if (e.kind == PointerEventKind.down) {
-                    self.px = self.mouse-x;
-                    self.py = self.mouse-y;
-                }
-            }
-            moved => {
-                Sizing.drag-3d(self.mouse-x - self.px, self.mouse-y - self.py);
-                self.px = self.mouse-x;
-                self.py = self.mouse-y;
-            }
-        }
-    }
+    if !Sizing.view-3d: BlueprintView { }
+    if Sizing.view-3d: Model3dView { }
 }
 
 export component SizingScreen inherits ScrollView {
