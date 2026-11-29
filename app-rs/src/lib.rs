@@ -27,6 +27,7 @@ pub struct App {
     /// The last calculation of the Sizing selection
     result: RefCell<Option<Rc<FastenerCalculationResult>>>,
     pub sizing: RefCell<screens::sizing::Local>,
+    pub tooling: RefCell<screens::tooling::Local>,
     toast_timer: Timer,
     intro_timer: Timer,
 }
@@ -48,12 +49,14 @@ impl App {
             state: RefCell::new(state),
             result: RefCell::new(None),
             sizing: RefCell::new(Default::default()),
+            tooling: RefCell::new(Default::default()),
             toast_timer: Timer::default(),
             intro_timer: Timer::default(),
         });
         app.wire();
         screens::sizing::wire(&app);
         screens::catalog::wire(&app);
+        screens::tooling::wire(&app);
         app.apply_settings();
         app.recalc();
         Ok(app)
@@ -293,6 +296,7 @@ impl App {
     pub fn refresh(&self) {
         if let Some(r) = self.result() {
             screens::sizing::refresh(self, &r);
+            screens::tooling::refresh(self, &r);
         }
     }
 
@@ -332,6 +336,7 @@ impl App {
 pub mod platform {
     pub fn set_landscape(_on: bool) {}
     pub fn copy_text(_text: &str) {}
+    pub fn share_text(_subject: &str, _text: &str) {}
 }
 
 /// For the screenshot tool: open a tab in a theme, with optional extra steps ("picker:<key>").

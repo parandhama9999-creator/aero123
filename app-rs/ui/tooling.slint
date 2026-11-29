@@ -1,0 +1,179 @@
+// Tab 2, Tooling: wire choice, the header's own pockets, then cut-off, every station's tools and tool materials.
+
+import { Theme, Icons } from "theme.slint";
+import { Card, Field, Button2 } from "widgets.slint";
+import { ScrollView } from "std-widgets.slint";
+
+// tone of the basis tag: 3 calculated, 1 machine/estimate, 2 catalogue/practice/published, 6 toolmaker
+export struct ToolItemV { name: string, value: string, tag: string, tone: int }
+export struct StationV { title: string, op: string, image: image, items: [ToolItemV], problems: [string] }
+export struct WireChip { label: string, selected: bool, too-thin: bool }
+export struct Warn { text: string, critical: bool }
+
+export global Tooling {
+    in property <bool> has-sheet;
+    in property <string> part;
+    in property <string> wire-title;
+    in property <string> wire-ld;
+    in property <bool> show-chips;
+    in property <[WireChip]> chips;
+    in-out property <string> custom-wire;
+    in property <bool> chosen;
+    in property <[Warn]> wire-warnings;
+    in-out property <string> m-die-od;
+    in-out property <string> m-die-len;
+    in-out property <string> m-punch-od;
+    in-out property <string> m-punch-len;
+    in-out property <string> m-ko;
+    in-out property <string> m-insert;
+    in-out property <string> m-open;
+    in-out property <string> m-angle;
+    in-out property <string> m-land;
+    in property <string> machine-note;
+    in property <[string]> problems;
+    in property <[ToolItemV]> cut-off;
+    in property <[StationV]> stations;
+    in property <[ToolItemV]> materials;
+    in property <[string]> not-decided;
+    callback chip(int);
+    callback use-custom();
+    callback auto();
+    callback machine-edited();
+    callback share();
+}
+
+component ToolCard inherits Card {
+    in property <string> title;
+    in property <color> accent: Theme.accent;
+    pad: 12px;
+    Text { text: root.title; font-size: 11px; font-weight: 900; color: root.accent; wrap: word-wrap; }
+    @children
+}
+
+component ItemRow inherits VerticalLayout {
+    in property <ToolItemV> it;
+    height: self.preferred-height;
+    Text { text: root.it.name; font-size: 10px; font-weight: 700; color: Theme.text-muted; wrap: word-wrap; }
+    Text { text: root.it.value; font-size: 12px; font-family: Theme.mono; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+    Text { text: "[" + root.it.tag + "]"; font-size: 9px; font-weight: 700; color: Theme.tone(root.it.tone); }
+}
+
+component Items inherits VerticalLayout {
+    in property <[ToolItemV]> items;
+    height: self.preferred-height;
+    spacing: 5px;
+    for i in root.items: ItemRow { it: i; }
+}
+
+component Dots inherits VerticalLayout {
+    in property <[string]> lines;
+    in property <string> mark: "• ";
+    in property <color> tint: Theme.text-main;
+    in property <length> size: 10px;
+    in property <bool> bold;
+    height: self.preferred-height;
+    spacing: 3px;
+    for l in root.lines: Text { text: root.mark + l; font-size: root.size; color: root.tint; font-weight: root.bold ? 700 : 400; wrap: word-wrap; }
+}
+
+export component ToolingScreen inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        width: root.visible-width;
+        height: self.preferred-height;
+        padding: 12px;
+        spacing: 10px;
+        Text { text: "HEADER TOOLING"; font-size: 14px; font-weight: 900; color: Theme.accent; }
+        if !Tooling.has-sheet: Text { text: "No heading plan for this part, so there is no header tooling to show."; font-size: 12px; color: Theme.text-muted; wrap: word-wrap; }
+        if Tooling.has-sheet: VerticalLayout {
+            height: self.preferred-height;
+            spacing: 10px;
+            Text { text: Tooling.part; font-size: 11px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+            Text { text: "Every figure carries its source: calculated from the part, your machine, the material catalogue, or the toolmaker's decision where no published rule exists."; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+            ToolCard {
+                title: "WIRE Ø FOR HEADING — stations and tools follow it";
+                Text { text: Tooling.wire-title; font-size: 12px; font-weight: 900; font-family: Theme.mono; color: Theme.text-main; wrap: word-wrap; }
+                Text { text: Tooling.wire-ld; font-size: 11px; font-weight: 700; color: Theme.accent2; wrap: word-wrap; }
+                if Tooling.show-chips: Text { text: "Tap a wire to rebuild the sequence (L/D preview from the part's head volume):"; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                if Tooling.show-chips: GridLayout {
+                    spacing: 6px;
+                    for c[i] in Tooling.chips: Rectangle {
+                        col: mod(i, 2);
+                        row: floor(i / 2);
+                        height: ct.preferred-height + 12px;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: c.selected ? Theme.accent : Theme.border;
+                        background: c.selected ? Theme.accent : Theme.bg-elevated;
+                        ct := Text {
+                            x: 8px;
+                            width: parent.width - 16px;
+                            text: c.label;
+                            font-size: 10px;
+                            font-weight: 700;
+                            font-family: Theme.mono;
+                            color: c.selected ? white : c.too-thin ? Theme.red : Theme.text-main;
+                            wrap: word-wrap;
+                        }
+                        TouchArea { clicked => { Tooling.chip(i); } }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Field { label: "Other wire Ø (mm)"; text <=> Tooling.custom-wire; horizontal-stretch: 1; }
+                    VerticalLayout { alignment: end; Button2 { text: "Use"; filled: true; font-size: 12px; clicked => { Tooling.use-custom(); } } }
+                    if Tooling.chosen: VerticalLayout { alignment: end; Button2 { text: "Auto"; tint: Theme.text-main; font-size: 12px; clicked => { Tooling.auto(); } } }
+                }
+                for w in Tooling.wire-warnings: Text { text: "⚠ " + w.text; font-size: 10px; font-weight: 700; color: w.critical ? Theme.red : Theme.accent2; wrap: word-wrap; }
+            }
+            ToolCard {
+                title: "YOUR MACHINE (from the header manual, mm)";
+                Text { text: "Leave blank what you do not know: the app checks only what you enter."; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Field { label: "Die case OD"; text <=> Tooling.m-die-od; edited => { Tooling.machine-edited(); } }
+                    Field { label: "Die case length"; text <=> Tooling.m-die-len; edited => { Tooling.machine-edited(); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Field { label: "Punch case OD"; text <=> Tooling.m-punch-od; edited => { Tooling.machine-edited(); } }
+                    Field { label: "Punch case length"; text <=> Tooling.m-punch-len; edited => { Tooling.machine-edited(); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Field { label: "Knock-out stroke"; text <=> Tooling.m-ko; edited => { Tooling.machine-edited(); } }
+                    Field { label: "Planned insert OD"; text <=> Tooling.m-insert; edited => { Tooling.machine-edited(); } }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Field { label: "Open extrusion limit %"; text <=> Tooling.m-open; edited => { Tooling.machine-edited(); } }
+                    Field { label: "Die angle 2α °"; text <=> Tooling.m-angle; edited => { Tooling.machine-edited(); } }
+                }
+                HorizontalLayout {
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    Field { label: "Die land length"; text <=> Tooling.m-land; edited => { Tooling.machine-edited(); } horizontal-stretch: 1; }
+                    Text { text: Tooling.machine-note; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; horizontal-stretch: 1; preferred-width: 100px; min-width: 48px; vertical-alignment: center; }
+                }
+            }
+            if Tooling.problems.length > 0: ToolCard {
+                title: "⛔ DOES NOT FIT YOUR MACHINE";
+                accent: Theme.red;
+                Dots { lines: Tooling.problems; tint: Theme.red; size: 11px; bold: true; }
+            }
+            ToolCard { title: "0. CUT-OFF"; accent: Theme.accent2; Items { items: Tooling.cut-off; } }
+            for st in Tooling.stations: ToolCard {
+                title: st.title;
+                Text { text: st.op; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                Image { source: st.image; height: 230px; image-fit: contain; }
+                Text { text: "Schematic section, to scale with the part; tool outer sizes are not to scale."; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                Items { items: st.items; }
+                Dots { lines: st.problems; mark: "⛔ "; tint: Theme.red; size: 11px; bold: true; }
+            }
+            ToolCard { title: "TOOL MATERIALS"; accent: Theme.accent2; Items { items: Tooling.materials; } }
+            ToolCard { title: "NOT SET BY THE APP"; accent: Theme.text-muted; Dots { lines: Tooling.not-decided; } }
+            Button2 { text: "Share tooling sheet"; filled: true; font-size: 13px; height: 44px; clicked => { Tooling.share(); } }
+        }
+    }
+}

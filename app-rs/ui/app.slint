@@ -8,8 +8,9 @@ import { SizingScreen, Sizing, Line, PyIssue, WireRow, Triple3, Stat3 } from "si
 import { Kv, PickItem } from "widgets.slint";
 import { CatalogDialog, Catalog, CatItem, PresetItem } from "catalog.slint";
 import { PricingDialog, Pricing } from "pricing.slint";
+import { ToolingScreen, Tooling, ToolItemV, StationV, WireChip, Warn } from "tooling.slint";
 
-export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing }
+export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn }
 
 export global L10n {
     in-out property <[string]> tabs: ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Images & Video", "8. Quality"];
@@ -282,7 +283,7 @@ export component AppWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
                 if Shell.tab == 0: SizingScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 1: Placeholder { title: L10n.tabs[1]; }
+                if Shell.tab == 1: ToolingScreen { width: parent.width; height: parent.height; }
                 if Shell.tab == 2: Placeholder { title: L10n.tabs[2]; }
                 if Shell.tab == 3: Placeholder { title: L10n.tabs[3]; }
                 if Shell.tab == 4: Placeholder { title: L10n.tabs[4]; }
