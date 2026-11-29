@@ -1,0 +1,302 @@
+//! AeroFast Pro: the whole Android app in Rust. Slint draws the screens; the calculation engine is `aerofast-engine`.
+
+pub mod draw;
+pub mod intro;
+pub mod l10n;
+pub mod materials;
+pub mod migrate;
+pub mod state;
+
+slint::include_modules!();
+
+use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
+use state::{AppState, Store, FONT_OPTIONS, THEME_MODES};
+use std::cell::RefCell;
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+/// The running app: the window, what the user has chosen, and where it is saved.
+pub struct App {
+    pub ui: AppWindow,
+    pub store: Store,
+    pub state: RefCell<AppState>,
+    toast_timer: Timer,
+    intro_timer: Timer,
+}
+
+pub type AppRc = Rc<App>;
+
+fn sv(v: Vec<SharedString>) -> ModelRc<SharedString> {
+    ModelRc::new(VecModel::from(v))
+}
+
+impl App {
+    pub fn new(data_dir: std::path::PathBuf) -> Result<AppRc, slint::PlatformError> {
+        let ui = AppWindow::new()?;
+        let store = Store::new(data_dir);
+        let state = store.load();
+        let app = Rc::new(App { ui, store, state: RefCell::new(state), toast_timer: Timer::default(), intro_timer: Timer::default() });
+        app.wire();
+        app.apply_settings();
+        Ok(app)
+    }
+
+    pub fn save(&self) {
+        self.store.save(&self.state.borrow());
+    }
+
+    /// Short message at the bottom of the screen.
+    pub fn toast(&self, text: &str) {
+        let t = self.ui.global::<Toast>();
+        t.set_text(text.into());
+        t.set_visible(true);
+        let weak = self.ui.as_weak();
+        self.toast_timer.start(TimerMode::SingleShot, Duration::from_millis(2200), move || {
+            if let Some(ui) = weak.upgrade() {
+                ui.global::<Toast>().set_visible(false);
+            }
+        });
+    }
+
+    fn apply_settings(&self) {
+        let st = self.state.borrow();
+        let theme = self.ui.global::<Theme>();
+        let mode = THEME_MODES.iter().position(|m| m.0 == st.theme_mode).unwrap_or(0);
+        theme.set_mode(match mode {
+            1 => ThemeMode::BlueprintCad,
+            2 => ThemeMode::MachinistGold,
+            3 => ThemeMode::CyberEmerald,
+            4 => ThemeMode::AeroTitanium,
+            _ => ThemeMode::IndustrialLight,
+        });
+        let font = FONT_OPTIONS.iter().position(|f| f.0 == st.font_option).unwrap_or(0);
+        theme.set_font(font as i32);
+        let shell = self.ui.global::<Shell>();
+        shell.set_usd(st.currency_is_usd);
+        shell.set_tier(st.current_tier.clone().into());
+        shell.set_theme_label(THEME_MODES[mode].2.into());
+        shell.set_font_label(FONT_OPTIONS[font].2.into());
+        let lang = l10n::lang_index(&st.language);
+        let l = self.ui.global::<L10n>();
+        l.set_tabs(sv(l10n::TABS[lang].iter().map(|s| (*s).into()).collect()));
+        l.set_subtitle(l10n::t("app_subtitle", lang).into());
+        l.set_theme(l10n::t("theme", lang).into());
+        l.set_font(l10n::t("font", lang).into());
+        l.set_sync(l10n::t("sync", lang).into());
+        l.set_key(l10n::t("key", lang).into());
+        self.ui.set_disclaimer_visible(!st.disclaimer_ok);
+    }
+
+    fn wire(self: &Rc<Self>) {
+        let ui = &self.ui;
+
+        // Picker sheet: filter as the user types, then hand the pick to whoever opened it
+        let weak = ui.as_weak();
+        ui.global::<Picker>().on_search(move |q| {
+            let Some(ui) = weak.upgrade() else { return };
+            let p = ui.global::<Picker>();
+            let q = q.to_lowercase();
+            let shown: Vec<PickItem> = p
+                .get_items()
+                .iter()
+                .enumerate()
+                .filter(|(_, s)| q.is_empty() || s.to_lowercase().contains(&q))
+                .map(|(i, s)| PickItem { index: i as i32, text: s })
+                .collect();
+            p.set_shown(ModelRc::new(VecModel::from(shown)));
+        });
+        let me = Rc::downgrade(self);
+        ui.global::<Picker>().on_choose(move |key, index| {
+            if let Some(app) = me.upgrade() {
+                app.on_pick(&key, index as usize);
+            }
+        });
+
+        let shell = ui.global::<Shell>();
+        let me = Rc::downgrade(self);
+        shell.on_tab_selected(move |i| {
+            if let Some(app) = me.upgrade() {
+                app.ui.global::<Shell>().set_tab(i);
+            }
+        });
+        let me = Rc::downgrade(self);
+        shell.on_set_usd(move |usd| {
+            if let Some(app) = me.upgrade() {
+                app.state.borrow_mut().currency_is_usd = usd;
+                app.ui.global::<Shell>().set_usd(usd);
+                app.changed();
+            }
+        });
+        let weak = ui.as_weak();
+        shell.on_open_theme_menu(move || {
+            if let Some(ui) = weak.upgrade() {
+                let items: Vec<SharedString> = THEME_MODES.iter().map(|m| format!("{} {}", m.2, m.1).into()).collect();
+                let cur = ui.global::<Theme>().get_mode() as usize;
+                let sel = items.get(cur).cloned().unwrap_or_default();
+                ui.global::<Picker>().invoke_show("theme".into(), "Theme".into(), sel, sv(items));
+            }
+        });
+        let weak = ui.as_weak();
+        shell.on_open_font_menu(move || {
+            if let Some(ui) = weak.upgrade() {
+                let items: Vec<SharedString> = FONT_OPTIONS.iter().map(|f| format!("{} {}", f.2, f.1).into()).collect();
+                let cur = ui.global::<Theme>().get_font() as usize;
+                let sel = items.get(cur).cloned().unwrap_or_default();
+                ui.global::<Picker>().invoke_show("font".into(), "Font".into(), sel, sv(items));
+            }
+        });
+        let me = Rc::downgrade(self);
+        shell.on_toggle_orientation(move || {
+            if let Some(app) = me.upgrade() {
+                let shell = app.ui.global::<Shell>();
+                let land = !shell.get_landscape();
+                shell.set_landscape(land);
+                platform::set_landscape(land);
+                app.toast(if land { "Landscape Mode Layout Active 🔄" } else { "Portrait Mode Layout Active 📱" });
+            }
+        });
+        let me = Rc::downgrade(self);
+        shell.on_refresh(move || {
+            if let Some(app) = me.upgrade() {
+                let st = app.store.load();
+                *app.state.borrow_mut() = st;
+                app.apply_settings();
+                app.changed_without_save();
+                app.toast("🔄 AeroFast catalog & state refreshed!");
+            }
+        });
+        let me = Rc::downgrade(self);
+        shell.on_open_pricing(move || {
+            if let Some(app) = me.upgrade() {
+                app.toast("Plans: coming in the next step of the port");
+            }
+        });
+        let me = Rc::downgrade(self);
+        shell.on_open_settings(move || {
+            if let Some(app) = me.upgrade() {
+                app.toast("Settings: coming in the next step of the port");
+            }
+        });
+
+        let me = Rc::downgrade(self);
+        ui.on_disclaimer_ok(move || {
+            if let Some(app) = me.upgrade() {
+                app.state.borrow_mut().disclaimer_ok = true;
+                app.ui.set_disclaimer_visible(false);
+                app.save();
+            }
+        });
+        let me = Rc::downgrade(self);
+        ui.on_zoom_hint(move || {
+            if let Some(app) = me.upgrade() {
+                app.toast("Pinch with 2 fingers to zoom on any page");
+            }
+        });
+        let me = Rc::downgrade(self);
+        ui.on_skip_intro(move || {
+            if let Some(app) = me.upgrade() {
+                app.end_intro();
+            }
+        });
+    }
+
+    fn on_pick(&self, key: &str, index: usize) {
+        match key {
+            "theme" => {
+                self.state.borrow_mut().theme_mode = THEME_MODES.get(index).map(|m| m.0).unwrap_or("INDUSTRIAL_LIGHT").into();
+                self.apply_settings();
+                self.save();
+            }
+            "font" => {
+                self.state.borrow_mut().font_option = FONT_OPTIONS.get(index).map(|f| f.0).unwrap_or("ROBOTO_MONO").into();
+                self.apply_settings();
+                self.save();
+            }
+            _ => {}
+        }
+    }
+
+    /// Something the calculation depends on changed: save and refresh every screen.
+    pub fn changed(&self) {
+        self.save();
+        self.changed_without_save();
+    }
+
+    fn changed_without_save(&self) {}
+
+    /// Plays the intro, drawn frame by frame at the window's own resolution.
+    pub fn start_intro(self: &Rc<Self>, animations_on: bool) {
+        if !animations_on {
+            self.end_intro();
+            return;
+        }
+        let start = Instant::now();
+        let me = Rc::downgrade(self);
+        self.intro_timer.start(TimerMode::Repeated, Duration::from_millis(33), move || {
+            let Some(app) = me.upgrade() else { return };
+            let ms = start.elapsed().as_secs_f32() * 1000.0;
+            if ms >= intro::TOTAL_MS {
+                app.end_intro();
+                return;
+            }
+            let win = app.ui.window();
+            let size = win.size();
+            if size.width == 0 || size.height == 0 {
+                return;
+            }
+            let frame = intro::frame(size.width, size.height, win.scale_factor(), ms);
+            app.ui.set_intro_frame(frame.to_slint_image());
+        });
+    }
+
+    fn end_intro(&self) {
+        self.intro_timer.stop();
+        self.ui.set_intro_visible(false);
+        self.ui.set_intro_frame(slint::Image::default());
+    }
+}
+
+/// What only the phone can do (orientation, sharing, pickers); no-ops on the desktop.
+pub mod platform {
+    pub fn set_landscape(_on: bool) {}
+}
+
+/// For the screenshot tool: open a tab in a theme, with optional extra steps ("picker:<key>").
+pub fn screenshot_setup(app: &AppRc, tab: i32, theme: i32, extra: &[String]) {
+    app.state.borrow_mut().disclaimer_ok = true;
+    app.ui.set_disclaimer_visible(false);
+    app.ui.global::<Shell>().set_tab(tab);
+    if (0..5).contains(&theme) {
+        app.state.borrow_mut().theme_mode = THEME_MODES[theme as usize].0.into();
+        app.apply_settings();
+    }
+    for e in extra {
+        if e == "theme-menu" {
+            app.ui.global::<Shell>().invoke_open_theme_menu();
+        }
+        if e == "font-menu" {
+            app.ui.global::<Shell>().invoke_open_font_menu();
+        }
+        if e == "disclaimer" {
+            app.ui.set_disclaimer_visible(true);
+        }
+    }
+}
+
+/// Builds the app on the given data folder, plays the intro and runs until the window closes.
+pub fn run(data_dir: std::path::PathBuf) -> Result<(), slint::PlatformError> {
+    let app = App::new(data_dir)?;
+    app.start_intro(true);
+    let ui = app.ui.clone_strong();
+    ui.run()?;
+    app.save();
+    Ok(())
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+fn android_main(android_app: slint::android::AndroidApp) {
+    let dir = android_app.internal_data_path().unwrap_or_else(|| std::path::PathBuf::from("/data/local/tmp/aerofast"));
+    slint::android::init(android_app).expect("Slint Android backend");
+    run(dir).expect("AeroFast UI");
+}

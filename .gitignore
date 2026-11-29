@@ -18,3 +18,7 @@ local.properties
 debug.keystore
 *.apk
 app/src/main/jniLibs/
+
+# Rust app build output and desktop test data
+app-rs/target/
+app-rs/.aerofast-data/
