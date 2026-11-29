@@ -188,14 +188,23 @@ pub fn soft_anneal(material: &MaterialInfo, section_mm: f64) -> Option<FurnaceCy
 
 fn superalloy_anneal(material: &MaterialInfo, section_mm: f64) -> Option<FurnaceCycle> {
     let mill = soft_anneal::mill_anneal(&material.key)?;
-    let soak = soak_hours(section_mm);
+    let soak = mill.shop_soak_h.unwrap_or_else(|| soak_hours(section_mm));
+    let soak_text = match mill.shop_soak_h {
+        Some(h) => format!("{} h at temperature (shop practice, {} mm section)", f(h), f(section_mm)),
+        None => format!(
+            "{} — {} h by the shop rule of 1 h per 25 mm of {} mm section, minimum 1 h",
+            if_blank(mill.hold, "Hold not stated in the source"),
+            f(soak),
+            f(section_mm)
+        ),
+    };
     Some(FurnaceCycle {
         title: "Solution (mill) anneal — complete cycle".into(),
         stages: vec![
             st("1. Charge & heat", format!("{} • vacuum or argon, or the surface oxidises", mill.temperature_c), 0.5, 1.5),
             st(
                 "2. Soak",
-                format!("{} — {} h by the shop rule of 1 h per 25 mm of {} mm section, minimum 1 h", if_blank(mill.hold, "Hold not stated in the source"), f(soak), f(section_mm)),
+                soak_text,
                 soak,
                 soak,
             ),
@@ -267,21 +276,22 @@ fn waspaloy(section_mm: f64) -> FurnaceCycle {
 }
 
 fn inconel718(section_mm: f64) -> FurnaceCycle {
-    let soak = soak_hours(section_mm);
+    // Shop practice: 1010 °C for 1 h (within AMS 5662, which sets 927 – 1010 °C and a time commensurate with section)
+    let soak = 1.0;
     let fc_hours = (718.0 - 621.0) / 55.0;
     let hold621 = 18.0 - 8.0 - fc_hours;
     FurnaceCycle {
         title: "Solution treat & age — complete cycle".into(),
         stages: vec![
-            st("1. Charge & heat", "927 – 1010 °C (1700 – 1850 °F), 955 – 980 °C typical • vacuum or argon", 0.5, 1.5),
-            st("2. Solution soak", format!("Time commensurate with section (AMS 5662) — {} h by the shop rule for a {} mm section", f(soak), f(section_mm)), soak, soak),
+            st("1. Charge & heat", "1010 °C (1850 °F), shop practice at the top of the AMS 5662 band 927 – 1010 °C • vacuum or argon", 0.5, 1.5),
+            st("2. Solution soak", format!("{} h at 1010 °C (shop practice, {} mm section)", f(soak), f(section_mm)), soak, soak),
             st("3. Rapid cool", "Water, or fast gas / air (air cool or faster). The faster the cool, the stronger the ageing response", 0.1, 0.3),
             st("4. Age 718 °C (1325 °F)", "Heat to 718 °C and hold 8 h", 8.5, 9.0),
             st("5. Furnace cool", "55 °C/h (100 °F/h) from 718 °C to 621 °C (1150 °F)", fc_hours, fc_hours),
             st("6. Hold 621 °C (1150 °F)", format!("Until the total ageing time reaches 18 h (≈ {} h here)", f(hold621)), hold621, hold621),
             st("7. Air cool", "To room temperature", 0.5, 1.0),
         ],
-        basis: format!("AMS 5662 solution treatment + AMS 5663 precipitation treatment for a {} mm section", f(section_mm)),
+        basis: format!("Solution anneal 1010 °C 1 h (shop practice, within AMS 5662) + AMS 5663 precipitation treatment for a {} mm section", f(section_mm)),
         sources: strs(&[
             "Special Metals INCONEL 718: solution 1700 – 1850 °F, rapid cool usually in water; age 1325 °F 8 h, furnace cool to 1150 °F, hold for a total ageing time of 18 h, air cool",
             "ASTM A1014: precipitation treatment at 1325 °F (718 °C) followed by a furnace-cooled step to 1150 °F (621 °C)",

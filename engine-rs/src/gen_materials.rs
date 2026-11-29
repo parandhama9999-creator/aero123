@@ -753,8 +753,8 @@ pub fn default_materials() -> Vec<MaterialInfo> {
             flow_stress_coeff_k: 1600.0,
             strain_hardening_n: 0.13,
             heat_treatment_spec: HeatTreatmentSpec {
-                austenitizing_or_solution_temp_c: s("927 – 1010 °C (1700 – 1850 °F), 955 – 980 °C typical (Solution treatment, AMS 5662)"),
-                soaking_time_minutes: s("Time commensurate with section size (AMS 5662)"),
+                austenitizing_or_solution_temp_c: s("1010 °C (1850 °F) solution anneal, shop practice (AMS 5662 band 927 – 1010 °C)"),
+                soaking_time_minutes: s("1 h at temperature (shop practice)"),
                 quench_medium: s("Rapid cool: water, or fast gas / air (air cool or faster). Never furnace cool"),
                 tempering_or_aging_temp_c: s("Age 718 °C (1325 °F) 8 h → furnace cool 55 °C/h to 621 °C (1150 °F) → hold to 18 h total ageing → air cool (AMS 5663)"),
                 tempering_or_aging_time_hours: s("18 h total ageing (including the furnace cool)"),

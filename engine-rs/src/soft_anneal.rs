@@ -38,6 +38,8 @@ pub struct MillAnnealCycle {
     pub source: &'static str,
     pub confidence: &'static str,
     pub note: &'static str,
+    /// Soak the shop runs regardless of section, in hours (None = the 1 h per 25 mm rule).
+    pub shop_soak_h: Option<f64>,
 }
 
 const HIGH: &str = "High — producer / supplier datasheet";
@@ -46,7 +48,7 @@ const DISPUTED: &str = "Medium — sources disagree";
 const LOW: &str = "Low — verify against GOST / TU before use";
 
 const fn mc(temperature_c: &'static str, hold: &'static str, cooling: &'static str, source: &'static str, confidence: &'static str, note: &'static str) -> MillAnnealCycle {
-    MillAnnealCycle { temperature_c, hold, cooling, source, confidence, note }
+    MillAnnealCycle { temperature_c, hold, cooling, source, confidence, note, shop_soak_h: None }
 }
 
 pub const MILL_ANNEAL: &[(&str, MillAnnealCycle)] = &[
@@ -55,14 +57,18 @@ pub const MILL_ANNEAL: &[(&str, MillAnnealCycle)] = &[
     ("TI_6242", mc("704 – 843 °C (1300 – 1550 °F)", "", "Air cool", "TIMET 6242 datasheet", HIGH, "Duplex anneal alternative: 899 °C 30 min AC, then 788 °C 15 min AC.")),
     ("TI_GR1", mc("649 – 760 °C (1200 – 1400 °F)", "6 min – 2 h", "Air cool", "Corrosion Materials / Rolled Alloys CP Ti datasheets", HIGH, "")),
     ("VT16", mc("770 – 790 °C", "2 h", "Furnace cool 1 – 5 °C/min to 500 °C, then air", "TsKBA standard process", HIGH, "")),
-    ("INCONEL718", mc(
-        "927 – 1010 °C (1700 – 1850 °F), 955 – 980 °C typical",
-        "Time commensurate with section size (AMS 5662)",
-        "Rapid cool, usually water quench; air cool or faster for thin wire. Never furnace cool",
-        "Special Metals INCONEL 718 bulletin; AMS 5662 supplier data sheet; voestalpine 718",
-        HIGH,
-        "A slow cool or a hold between about 600 and 1000 °C precipitates γ″ / δ and leaves the wire hard: the usual reason a 718 anneal does not soften. Annealed 718 is about 28 HRC max (voestalpine). Above about 990 – 1010 °C δ dissolves and the grain grows fast.",
-    )),
+    ("INCONEL718", MillAnnealCycle {
+        temperature_c: "1010 °C (1850 °F) — shop practice, at the top of the AMS 5662 band 927 – 1010 °C",
+        hold: "1 h at temperature (shop practice)",
+        cooling: "Rapid cool, usually water quench; air cool or faster for thin wire. Never furnace cool",
+        source: "Shop practice; AMS 5662 band from the Special Metals INCONEL 718 bulletin, AMS 5662 supplier data sheet, voestalpine 718",
+        confidence: HIGH,
+        note: concat!(
+            "1010 °C is the upper limit of AMS 5662: control the furnace so the load does not overshoot it. ",
+            "A slow cool or a hold between about 600 and 1000 °C precipitates γ″ / δ and leaves the wire hard: the usual reason a 718 anneal does not soften. Annealed 718 is about 28 HRC max (voestalpine). Above about 990 – 1010 °C δ dissolves and the grain grows fast."
+        ),
+        shop_soak_h: Some(1.0),
+    }),
     ("A286", mc("982 °C (1800 °F); 899 °C (1650 °F) for more ductility", "1 h", "Water or oil quench", "Aircraft Materials; High Temp Metals; Rolled Alloys (AMS 5731 / 5732 / 5737)", HIGH, "")),
     ("WASPALOY", mc(
         "996 – 1038 °C (1825 – 1900 °F); 1049 °C (1920 °F) quoted for wire",

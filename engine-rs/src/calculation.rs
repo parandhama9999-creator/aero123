@@ -1068,8 +1068,8 @@ pub fn calculate_dynamic_heat_treatment(material: &MaterialInfo, d: f64, has_he_
     }
     if k == "INCONEL718" || k.contains("718") {
         return hts(
-            "927 – 1010 °C (1700 – 1850 °F), 955 – 980 °C typical (Solution treatment, AMS 5662)",
-            "Time commensurate with section size (AMS 5662)".into(),
+            "1010 °C (1850 °F) solution anneal, shop practice (AMS 5662 band 927 – 1010 °C)",
+            "1 h at temperature (shop practice)".into(),
             "Rapid cool: water, or fast gas / air (air cool or faster). Never furnace cool",
             "Age 718 °C (1325 °F) 8 h → furnace cool 55 °C/h to 621 °C (1150 °F) → hold to 18 h total ageing → air cool (AMS 5663)",
             "18 h total: 8 h at 718 °C + ≈ 1.8 h furnace cool + ≈ 8.2 h at 621 °C",

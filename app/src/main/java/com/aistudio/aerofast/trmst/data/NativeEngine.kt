@@ -17,7 +17,20 @@ class EngineException(message: String) : RuntimeException(message)
 
 object NativeEngine {
     init {
-        System.loadLibrary("aerofast_engine")
+        try {
+            System.loadLibrary("aerofast_engine")
+        } catch (e: UnsatisfiedLinkError) {
+            // A JVM test sandbox (Robolectric) can load this class in a second class loader, and Java lets each
+            // native library file be loaded by one class loader only: load a private copy instead. On a phone the
+            // app has a single class loader and this never runs.
+            if (e.message?.contains("another class", ignoreCase = true) != true) throw e
+            val name = System.mapLibraryName("aerofast_engine")
+            val original = System.getProperty("java.library.path").orEmpty().split(java.io.File.pathSeparator)
+                .map { java.io.File(it, name) }.firstOrNull { it.exists() } ?: throw e
+            val copy = java.io.File.createTempFile("aerofast_engine", name).apply { deleteOnExit() }
+            original.copyTo(copy, overwrite = true)
+            System.load(copy.absolutePath)
+        }
     }
 
     @JvmStatic

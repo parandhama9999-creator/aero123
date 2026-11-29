@@ -187,3 +187,49 @@ fn comparator_catches_differences() {
     let paths: Vec<&str> = out.iter().map(|x| x.0.as_str()).collect();
     assert_eq!(paths, ["t.a", "t.b", "t.c[]", "t.d.second", "t.e", "t.f"]);
 }
+
+/// Rust tuples are arrays; the recorded answers keep Kotlin's `{first, second[, third]}` objects.
+fn keep_shape(old: &Value, new: Value) -> Value {
+    match (old, new) {
+        (Value::Object(o), Value::Array(a)) if o.contains_key("first") && o.len() == a.len() => {
+            let names = ["first", "second", "third"];
+            Value::Object(a.into_iter().enumerate().map(|(i, v)| (names[i].to_string(), keep_shape(&o[names[i]], v))).collect())
+        }
+        (Value::Object(o), Value::Object(n)) => Value::Object(n.into_iter().map(|(k, v)| { let ov = o.get(&k).cloned().unwrap_or(Value::Null); (k, keep_shape(&ov, v)) }).collect()),
+        (Value::Array(o), Value::Array(n)) => {
+            let first = o.first().cloned().unwrap_or(Value::Null);
+            Value::Array(n.into_iter().enumerate().map(|(i, v)| keep_shape(o.get(i).unwrap_or(&first), v)).collect())
+        }
+        (_, n) => n,
+    }
+}
+
+/// After a deliberate engine change for some materials (e.g. a corrected heat-treatment cycle), records the new
+/// answers for the cases of those materials only: GOLDEN_UPDATE_KEYS=INCONEL718 cargo test --release --test parity
+/// update_golden. Every other case is left as recorded from the Kotlin engine and must still match.
+#[test]
+fn update_golden() {
+    let Ok(keys) = std::env::var("GOLDEN_UPDATE_KEYS") else { return };
+    let keys: Vec<&str> = keys.split(',').collect();
+    let mut cases = load_cases();
+    let mut n = 0;
+    for case in cases.iter_mut() {
+        if !keys.contains(&case["input"]["materialKey"].as_str().unwrap()) {
+            continue;
+        }
+        let r = calculation::calculate(&input_of(case));
+        let golden_derived = case["derived"].as_object().unwrap().clone();
+        let d = derived::derived(&r, &golden_derived);
+        case["result"] = keep_shape(&case["result"], result_json(&r));
+        for (k, v) in d {
+            let old = case["derived"][&k].clone();
+            case["derived"][k] = keep_shape(&old, v);
+        }
+        n += 1;
+    }
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/golden/cases.json.gz");
+    let mut enc = flate2::write::GzEncoder::new(std::fs::File::create(path).unwrap(), flate2::Compression::best());
+    std::io::Write::write_all(&mut enc, serde_json::to_string(&cases).unwrap().as_bytes()).unwrap();
+    enc.finish().unwrap();
+    println!("updated {n} golden cases for {keys:?}");
+}
