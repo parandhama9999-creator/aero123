@@ -45,11 +45,15 @@ fn main() {
         slint::platform::update_timers_and_animations();
         std::thread::sleep(Duration::from_millis(20));
     }
-    window.request_redraw();
+    // Wrapped text settles its height over a couple of layout passes: draw a few frames, keep the last
     let mut buf = vec![slint::Rgb8Pixel::default(); (w * h) as usize];
-    window.draw_if_needed(|r| {
-        r.render(&mut buf, w as usize);
-    });
+    for _ in 0..4 {
+        window.request_redraw();
+        window.draw_if_needed(|r| {
+            r.render(&mut buf, w as usize);
+        });
+        slint::platform::update_timers_and_animations();
+    }
     let file = std::fs::File::create(&out).unwrap();
     let mut enc = png::Encoder::new(std::io::BufWriter::new(file), w, h);
     enc.set_color(png::ColorType::Rgb);

@@ -127,7 +127,7 @@ impl Default for AppState {
             unit_system: "METRIC".into(),
             standard: "ISO_4014".into(),
             size_index: catalog::default_size_index(UnitSystem::METRIC),
-            size_dia_mm: 0.0,
+            size_dia_mm: 10.0,
             pitch_value: 1.5,
             length_mm: 60.0,
             custom_thread_length_mm: 0.0,

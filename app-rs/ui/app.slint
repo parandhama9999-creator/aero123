@@ -4,8 +4,10 @@
 import { Theme, ThemeMode, Icons } from "theme.slint";
 import { PickerSheet, Picker, Toast, ToastView, Button2 } from "widgets.slint";
 import { ScrollView } from "std-widgets.slint";
+import { SizingScreen, Sizing, Line, PyIssue, WireRow, Triple3, Stat3 } from "sizing.slint";
+import { Kv, PickItem } from "widgets.slint";
 
-export { Theme, ThemeMode, Icons, Picker, Toast }
+export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem }
 
 export global L10n {
     in-out property <[string]> tabs: ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Images & Video", "8. Quality"];
@@ -277,7 +279,7 @@ export component AppWindow inherits Window {
                 y: Zoom.pan-y;
                 width: parent.width;
                 height: parent.height;
-                if Shell.tab == 0: Placeholder { title: L10n.tabs[0]; }
+                if Shell.tab == 0: SizingScreen { width: parent.width; height: parent.height; }
                 if Shell.tab == 1: Placeholder { title: L10n.tabs[1]; }
                 if Shell.tab == 2: Placeholder { title: L10n.tabs[2]; }
                 if Shell.tab == 3: Placeholder { title: L10n.tabs[3]; }

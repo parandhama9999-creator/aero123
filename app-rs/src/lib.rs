@@ -1,14 +1,18 @@
 //! AeroFast Pro: the whole Android app in Rust. Slint draws the screens; the calculation engine is `aerofast-engine`.
 
 pub mod draw;
+pub mod fmt;
 pub mod intro;
 pub mod l10n;
 pub mod materials;
 pub mod migrate;
+pub mod screens;
 pub mod state;
 
 slint::include_modules!();
 
+use aerofast_engine::calculation::FastenerCalculationResult;
+use aerofast_engine::{bolt_forging, catalog, FastenerType};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 use state::{AppState, Store, FONT_OPTIONS, THEME_MODES};
 use std::cell::RefCell;
@@ -20,6 +24,9 @@ pub struct App {
     pub ui: AppWindow,
     pub store: Store,
     pub state: RefCell<AppState>,
+    /// The last calculation of the Sizing selection
+    result: RefCell<Option<Rc<FastenerCalculationResult>>>,
+    pub sizing: RefCell<screens::sizing::Local>,
     toast_timer: Timer,
     intro_timer: Timer,
 }
@@ -35,9 +42,19 @@ impl App {
         let ui = AppWindow::new()?;
         let store = Store::new(data_dir);
         let state = store.load();
-        let app = Rc::new(App { ui, store, state: RefCell::new(state), toast_timer: Timer::default(), intro_timer: Timer::default() });
+        let app = Rc::new(App {
+            ui,
+            store,
+            state: RefCell::new(state),
+            result: RefCell::new(None),
+            sizing: RefCell::new(Default::default()),
+            toast_timer: Timer::default(),
+            intro_timer: Timer::default(),
+        });
         app.wire();
+        screens::sizing::wire(&app);
         app.apply_settings();
+        app.recalc();
         Ok(app)
     }
 
@@ -201,6 +218,9 @@ impl App {
     }
 
     fn on_pick(&self, key: &str, index: usize) {
+        if screens::sizing::on_pick(self, key, index) {
+            return;
+        }
         match key {
             "theme" => {
                 self.state.borrow_mut().theme_mode = THEME_MODES.get(index).map(|m| m.0).unwrap_or("INDUSTRIAL_LIGHT").into();
@@ -222,7 +242,47 @@ impl App {
         self.changed_without_save();
     }
 
-    fn changed_without_save(&self) {}
+    fn changed_without_save(&self) {
+        self.recalc();
+    }
+
+    /// The current calculation.
+    pub fn result(&self) -> Option<Rc<FastenerCalculationResult>> {
+        self.result.borrow().clone()
+    }
+
+    /// Recalculates the Sizing selection and refreshes every screen.
+    pub fn recalc(&self) {
+        {
+            let mut st = self.state.borrow_mut();
+            // A flange bolt's flange fields start from the drawing or DIN 6921 whenever the size changes
+            if st.fastener_type() == FastenerType::FLANGE_BOLT {
+                let d = st.applied_spec.as_ref().map(|a| a.nominal_dia_mm).unwrap_or_else(|| catalog::diameter_mm(st.unit(), st.size_index));
+                if (st.manual_flange.dia_mm - d).abs() > 1e-9 {
+                    let din = bolt_forging::din6921(d);
+                    let scan = st.applied_spec.clone();
+                    let opt = |v: Option<f64>| v.map(aerofast_engine::jfmt::d).unwrap_or_default();
+                    st.manual_flange = state::ManualFlange {
+                        dia_mm: d,
+                        dc: opt(scan.as_ref().and_then(|x| x.flange_dia_mm).or(din.as_ref().and_then(|g| g.dc))),
+                        k: opt(scan.as_ref().and_then(|x| x.head_height_mm).or(din.as_ref().and_then(|g| g.k))),
+                        s: opt(scan.as_ref().and_then(|x| x.head_across_flats_mm).or(din.as_ref().and_then(|g| g.s))),
+                        c: opt(scan.as_ref().and_then(|x| x.flange_thickness_mm)),
+                    };
+                }
+            }
+        }
+        let r = Rc::new(self.state.borrow().calculate());
+        *self.result.borrow_mut() = Some(r);
+        self.refresh();
+    }
+
+    /// Puts the current result on every screen (no recalculation).
+    pub fn refresh(&self) {
+        if let Some(r) = self.result() {
+            screens::sizing::refresh(self, &r);
+        }
+    }
 
     /// Plays the intro, drawn frame by frame at the window's own resolution.
     pub fn start_intro(self: &Rc<Self>, animations_on: bool) {
@@ -259,6 +319,7 @@ impl App {
 /// What only the phone can do (orientation, sharing, pickers); no-ops on the desktop.
 pub mod platform {
     pub fn set_landscape(_on: bool) {}
+    pub fn copy_text(_text: &str) {}
 }
 
 /// For the screenshot tool: open a tab in a theme, with optional extra steps ("picker:<key>").
@@ -276,6 +337,10 @@ pub fn screenshot_setup(app: &AppRc, tab: i32, theme: i32, extra: &[String]) {
         }
         if e == "font-menu" {
             app.ui.global::<Shell>().invoke_open_font_menu();
+        }
+        if let Some(n) = e.strip_prefix("font:") {
+            app.state.borrow_mut().font_option = FONT_OPTIONS.get(n.parse::<usize>().unwrap_or(0)).map(|f| f.0).unwrap_or("ROBOTO_MONO").into();
+            app.apply_settings();
         }
         if e == "disclaimer" {
             app.ui.set_disclaimer_visible(true);

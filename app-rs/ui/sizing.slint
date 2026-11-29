@@ -1,0 +1,717 @@
+// Tab 1, Sizing: the poka-yoke gate, the ten selectors, thread and shank lengths, the pre-roll blank with the
+// shop gauge, thread limits, volumes, raw material, and the part drawing.
+
+import { Theme, Icons } from "theme.slint";
+import { Card, Panel, CardTitle, SectionLabel, Muted, Mono, KvRow, Stat, Chip, ChipRow, Dropdown, Field, Button2, Toggle, Banner, Kv } from "widgets.slint";
+import { ScrollView, Slider, LineEdit } from "std-widgets.slint";
+
+// kind: 0 section title, 1 result row (mono bold), 2 note (muted), 3 mono regular, 4 message (bold, tone), 5 small note
+export struct Line { text: string, kind: int, tone: int }
+export struct PyIssue { severity: string, title: string, detail: string, fix: string, level: int }
+export struct WireRow { dia: string, cutoff: string, kgm: string, length: string, coils: string, detail: string, cautions: [string], best: bool, feasible: bool }
+export struct Stat3 { caption: string, value: string, sub: string, tone: int }
+export struct Triple3 { a-cap: string, a: string, a-tone: int, b-cap: string, b: string, b-tone: int, c-cap: string, c: string, c-tone: int }
+
+export global Sizing {
+    // Poka-yoke gate: level 0 pass, 1 warnings, 2 mandatory, 3 blocked
+    in property <int> py-level;
+    in property <string> py-status;
+    in property <[PyIssue]> py-issues;
+    in-out property <bool> py-expanded: true;
+
+    // Selectors
+    in property <[string]> type-filters;
+    in property <[bool]> type-filters-on;
+    in property <string> type-label;
+    in property <string> type-text;
+    in property <[string]> type-items;
+    in property <string> unit-text;
+    in property <[string]> unit-items;
+    in property <string> standard-text;
+    in property <[string]> standard-items;
+    in property <string> size-text;
+    in property <[string]> size-items;
+    in property <string> custom-scan;
+    in property <string> pitch-label;
+    in property <string> pitch-text;
+    in property <[string]> pitch-items;
+    in property <string> length-text;
+    in property <[string]> length-items;
+    in-out property <string> len-input;
+    in property <string> len-label;
+    in property <string> len-placeholder;
+    in property <bool> show-b;
+    in-out property <string> b-input;
+    in property <string> b-label;
+    in property <string> b-placeholder;
+    in property <string> lengths-hint;
+    in property <bool> graded;
+    in property <[string]> class-filters;
+    in property <[bool]> class-filters-on;
+    in property <[string]> alloy-filters;
+    in property <[bool]> alloy-filters-on;
+    in property <string> class-label;
+    in property <string> class-text;
+    in property <[string]> class-items;
+    in property <string> material-text;
+    in property <[string]> material-items;
+    in property <bool> show-mill;
+    in-out property <string> mill-rm;
+    in-out property <string> mill-hrb;
+    in property <string> mill-msg;
+    in property <int> mill-tone;
+    in-out property <string> rm-min;
+    in-out property <string> rm-max;
+    in property <string> rm-msg;
+    in property <bool> show-patch;
+    in-out property <bool> patch;
+    in property <string> thread-class-text;
+    in property <[string]> thread-class-items;
+    in property <string> coating-text;
+    in property <[string]> coating-items;
+    in-out property <string> batch;
+
+    // Thread and shank card
+    in property <bool> show-shank-card;
+    in property <string> shank-title;
+    in property <[string]> header-options;
+    in property <int> header-choice;
+    in property <string> header-note;
+    in property <int> header-note-tone;
+    in property <[Line]> shank-lines;
+    in property <bool> show-flange;
+    in-out property <string> flange-dc;
+    in-out property <string> flange-k;
+    in-out property <string> flange-s;
+    in-out property <string> flange-c;
+    in property <[Line]> shank-lines2;
+    in property <bool> show-grip;
+    in-out property <string> grip-stack;
+    in property <string> grip-label;
+    in property <[Line]> grip-lines;
+    in property <string> grip-set-text;
+
+    // Blank card
+    in property <bool> show-blank;
+    in property <string> blank-badge;
+    in property <string> blank-title;
+    in property <string> blank-value;
+    in property <string> blank-jroot;
+    in property <string> blank-sub;
+    in property <[Stat3]> blank-limits;
+    // Gauge simulator
+    in-out property <float> gauge-value;
+    in property <float> gauge-min;
+    in property <float> gauge-max;
+    in-out property <string> gauge-text;
+    in property <string> gauge-badge;
+    in property <int> gauge-tone;
+    in property <string> gauge-lo;
+    in property <string> gauge-nom;
+    in property <string> gauge-hi;
+
+    // Thread limits card
+    in property <string> limits-badge;
+    in property <string> limits-title;
+    in property <bool> threaded;
+    in property <string> major-title;
+    in property <string> major-dev;
+    in property <Triple3> major;
+    in property <string> pitch-title;
+    in property <string> pitch-tol;
+    in property <Triple3> pitchd;
+    in property <string> minor-title;
+    in property <string> minor-root;
+    in property <Triple3> minor-before;
+    in property <string> plating-title;
+    in property <Triple3> minor-after;
+    in property <string> comp-title;
+    in property <string> comp-text;
+    in property <string> comp-value;
+    in property <bool> show-dims;
+    in property <string> dims-title;
+    in property <[Kv]> dims;
+    in property <bool> dims-interpolated;
+    in property <[Stat3]> volumes;
+    in property <string> volume-note;
+    // Raw material
+    in property <bool> show-raw;
+    in property <string> raw-title;
+    in property <[Stat3]> raw-stats;
+    in-out property <string> raw-dias;
+    in-out property <string> raw-coil;
+    in property <[WireRow]> raw-rows;
+    in property <string> raw-note;
+    in property <[Stat3]> bottom-stats;
+    in property <[Kv]> sourcing;
+
+    // Drawing
+    in-out property <bool> view-3d;
+    in property <image> drawing;
+    in property <image> drawing-3d;
+
+    callback export-dxf();
+    callback export-report();
+    callback copy-spec();
+    callback type-filter(int);
+    callback class-filter(int);
+    callback alloy-filter(int);
+    callback add-alloy();
+    callback clear-scan();
+    callback len-edited(string);
+    callback b-edited(string);
+    callback mill-edited();
+    callback rm-edited();
+    callback patch-toggled(bool);
+    callback batch-edited(string);
+    callback header-chosen(int);
+    callback flange-edited();
+    callback grip-edited(string);
+    callback grip-set();
+    callback raw-edited();
+    callback gauge-moved(float);
+    callback gauge-typed(string);
+    callback drawing-size(length, length);
+    callback drag-3d(length, length);
+}
+
+
+component Lines inherits VerticalLayout {
+    in property <[Line]> lines;
+    spacing: 3px;
+    for l in root.lines: Text {
+        text: l.text;
+        wrap: word-wrap;
+        font-size: l.kind == 0 ? 11px : l.kind == 1 ? 13px : l.kind == 3 ? 12px : l.kind == 4 ? 12px : l.kind == 5 ? 8.5px : 10px;
+        font-weight: l.kind == 0 ? 900 : l.kind == 1 || l.kind == 4 ? 700 : 400;
+        font-family: l.kind == 1 || l.kind == 3 ? Theme.mono : Theme.font-family;
+        color: l.kind == 0 ? Theme.accent2 : l.kind == 2 || l.kind == 5 ? Theme.text-muted : Theme.tone(l.tone);
+    }
+}
+
+component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Theme.accent2;
+    border-radius: 4px;
+    background: tint.with-alpha(0.15);
+    width: bt.preferred-width + 12px;
+    height: bt.preferred-height + 4px;
+    bt := Text { text: root.text; font-size: 9px; font-weight: 900; color: root.tint; }
+}
+
+component Triple inherits HorizontalLayout {
+    in property <Triple3> t;
+    in property <length> value-size: 11px;
+    in property <length> mid-size: 12px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        Text { text: root.t.a-cap; font-size: 9px; color: Theme.text-muted; }
+        Text { text: root.t.a; font-size: root.value-size; font-weight: 700; font-family: Theme.mono; color: Theme.tone(root.t.a-tone); }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        Text { text: root.t.b-cap; font-size: 9px; color: root.t.b-tone == 1 ? Theme.accent : Theme.text-muted; font-weight: root.t.b-tone == 1 ? 700 : 400; horizontal-alignment: center; }
+        Text { text: root.t.b; font-size: root.mid-size; font-weight: 900; font-family: Theme.mono; color: Theme.tone(root.t.b-tone); horizontal-alignment: center; }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        Text { text: root.t.c-cap; font-size: 9px; color: Theme.text-muted; horizontal-alignment: right; }
+        Text { text: root.t.c; font-size: root.value-size; font-weight: 700; font-family: Theme.mono; color: Theme.tone(root.t.c-tone); horizontal-alignment: right; }
+    }
+}
+
+component StatRow inherits HorizontalLayout { height: self.preferred-height;
+    in property <[Stat3]> stats;
+    in property <bool> boxed: true;
+    spacing: 8px;
+    for s in root.stats: Rectangle {
+        height: sl.preferred-height;
+        horizontal-stretch: 1;
+        border-radius: 8px;
+        background: root.boxed ? Theme.bg-elevated : transparent;
+        border-width: root.boxed ? 1px : 0;
+        border-color: Theme.border;
+        sl := VerticalLayout {
+            padding: root.boxed ? 8px : 2px;
+            spacing: 1px;
+            Text { text: s.caption; font-size: 9px; font-weight: 700; color: Theme.text-muted; horizontal-alignment: root.boxed ? left : center; wrap: word-wrap; }
+            Text { text: s.value; font-size: 12px; font-weight: 900; font-family: Theme.mono; color: Theme.tone(s.tone); horizontal-alignment: root.boxed ? left : center; wrap: word-wrap; }
+            if s.sub != "": Text { text: s.sub; font-size: 9px; font-weight: 700; color: root.boxed ? Theme.tone(s.tone) : Theme.text-muted; horizontal-alignment: root.boxed ? left : center; wrap: word-wrap; }
+        }
+    }
+}
+
+component PokaYokePanel inherits Rectangle {
+    property <color> status: Sizing.py-level == 3 ? #E11D48 : Sizing.py-level == 2 ? #D97706 : Sizing.py-level == 1 ? #2563EB : #16A34A;
+    border-radius: 12px;
+    border-width: 1.5px;
+    border-color: status;
+    background: status.with-alpha(0.08);
+    pl := VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
+        Rectangle {
+            border-radius: 8px;
+            background: root.status;
+            hl := HorizontalLayout { height: self.preferred-height;
+                padding-left: 10px;
+                padding-right: 10px;
+                padding-top: 8px;
+                padding-bottom: 8px;
+                spacing: 8px;
+                Image { source: Sizing.py-issues.length == 0 ? Icons.check-circle : Icons.warning; colorize: white; width: 18px; height: 18px; }
+                Text { text: Sizing.py-status; font-size: 11px; font-weight: 900; color: white; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                if Sizing.py-issues.length > 0: Text { text: Sizing.py-expanded ? "▲" : "▼"; font-size: 11px; color: white; vertical-alignment: center; }
+            }
+            TouchArea {
+                enabled: Sizing.py-issues.length > 0;
+                clicked => { Sizing.py-expanded = !Sizing.py-expanded; }
+            }
+        }
+        for i in Sizing.py-expanded ? Sizing.py-issues : []: HorizontalLayout {
+            property <color> c: i.level == 3 ? #E11D48 : i.level == 2 ? #D97706 : #2563EB;
+            // Repeated layouts must take their own preferred height, or wrapped text is measured as one line
+            height: self.preferred-height;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    border-radius: 4px;
+                    background: c;
+                    HorizontalLayout {
+                        padding-left: 5px;
+                        padding-right: 5px;
+                        padding-top: 2px;
+                        padding-bottom: 2px;
+                        Text { text: i.severity; font-size: 8px; font-weight: 900; color: white; }
+                    }
+                }
+            }
+            VerticalLayout {
+                spacing: 1px;
+                horizontal-stretch: 1;
+                Text { text: i.title; font-size: 11.5px; font-weight: 900; color: c; wrap: word-wrap; }
+                Text { text: i.detail; font-size: 10.5px; color: Theme.text-main; wrap: word-wrap; }
+                Text { text: "Fix: " + i.fix; font-size: 10.5px; font-weight: 600; color: c; wrap: word-wrap; }
+            }
+        }
+    }
+}
+
+component SelectorCard inherits Card {
+    HorizontalLayout {
+        CardTitle { icon: Icons.tune; text: "POKA-YOKE FASTENER SELECTOR"; horizontal-stretch: 1; }
+        Button2 { text: "Copy Spec"; icon: Icons.copy; font-size: 11px; clicked => { Sizing.copy-spec(); } }
+    }
+    ChipRow { label: "Filter types"; options: Sizing.type-filters; on: Sizing.type-filters-on; chosen(i) => { Sizing.type-filter(i); } }
+    HorizontalLayout {
+        spacing: 8px;
+        Dropdown { key: "sz.type"; label: Sizing.type-label; text: Sizing.type-text; items: Sizing.type-items; horizontal-stretch: 1.3; }
+        Dropdown { key: "sz.unit"; label: "2. Unit System"; text: Sizing.unit-text; items: Sizing.unit-items; horizontal-stretch: 1; }
+    }
+    HorizontalLayout { height: self.preferred-height;
+        spacing: 8px;
+        Dropdown { key: "sz.standard"; label: "3. Product Standard"; text: Sizing.standard-text; items: Sizing.standard-items; horizontal-stretch: 1.2; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Dropdown { key: "sz.size"; label: "4. Nominal Size (d)"; text: Sizing.size-text; items: Sizing.size-items; }
+            if Sizing.custom-scan != "": Rectangle {
+                border-radius: 6px;
+                background: Theme.accent2.with-alpha(0.15);
+                border-width: 1px;
+                border-color: Theme.accent2.with-alpha(0.5);
+                cs := HorizontalLayout { height: self.preferred-height;
+                    padding: 4px;
+                    spacing: 4px;
+                    Text { text: Sizing.custom-scan; font-size: 9px; font-weight: 700; color: Theme.accent2; wrap: word-wrap; }
+                    Text { text: "× Reset to Standard"; font-size: 9px; font-weight: 900; color: Theme.accent; wrap: word-wrap; }
+                }
+                TouchArea { clicked => { Sizing.clear-scan(); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Dropdown { key: "sz.pitch"; label: Sizing.pitch-label; text: Sizing.pitch-text; items: Sizing.pitch-items; horizontal-stretch: 1; }
+        Dropdown { key: "sz.length"; label: "6. Length (L)"; text: Sizing.length-text; items: Sizing.length-items; horizontal-stretch: 1; }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Field { label: Sizing.len-label; placeholder: Sizing.len-placeholder; text <=> Sizing.len-input; edited(t) => { Sizing.len-edited(t); } horizontal-stretch: 1; }
+        if Sizing.show-b: Field { label: Sizing.b-label; placeholder: Sizing.b-placeholder; text <=> Sizing.b-input; edited(t) => { Sizing.b-edited(t); } horizontal-stretch: 1; }
+    }
+    Muted { text: Sizing.lengths-hint; }
+    if Sizing.graded: ChipRow { label: "Filter classes"; options: Sizing.class-filters; on: Sizing.class-filters-on; chosen(i) => { Sizing.class-filter(i); } }
+    ChipRow { label: "Filter alloys"; options: Sizing.alloy-filters; on: Sizing.alloy-filters-on; chosen(i) => { Sizing.alloy-filter(i); } }
+    HorizontalLayout {
+        spacing: 8px;
+        Dropdown { key: "sz.class"; label: Sizing.class-label; text: Sizing.class-text; items: Sizing.class-items; horizontal-stretch: 1.1; }
+        VerticalLayout {
+            horizontal-stretch: 1.2;
+            spacing: 2px;
+            HorizontalLayout {
+                Text { text: "8. Material (k_m)"; font-size: 11px; font-weight: 700; color: Theme.accent2; horizontal-stretch: 1; overflow: elide; }
+                Text {
+                    text: "+ Add Alloy";
+                    font-size: 10px;
+                    font-weight: 900;
+                    color: Theme.accent;
+                    TouchArea { clicked => { Sizing.add-alloy(); } }
+                }
+            }
+            Dropdown { key: "sz.material"; label: ""; text: Sizing.material-text; items: Sizing.material-items; }
+        }
+    }
+    if Sizing.show-mill: VerticalLayout { height: self.preferred-height;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            Field { label: "Mill cert wire Rm (MPa)"; text <=> Sizing.mill-rm; input-type: InputType.number; edited => { Sizing.mill-edited(); } horizontal-stretch: 1; }
+            Field { label: "or hardness (HRB)"; text <=> Sizing.mill-hrb; input-type: InputType.number; edited => { Sizing.mill-edited(); } horizontal-stretch: 1; }
+        }
+        Text { text: Sizing.mill-msg; font-size: 10px; font-weight: Sizing.mill-tone == 6 ? 400 : 700; color: Theme.tone(Sizing.mill-tone); wrap: word-wrap; }
+    }
+    if Sizing.graded: VerticalLayout { height: self.preferred-height;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 8px;
+            Field { label: "Drawing Rm min (MPa)"; text <=> Sizing.rm-min; input-type: InputType.number; edited => { Sizing.rm-edited(); } horizontal-stretch: 1; }
+            Field { label: "Rm max (MPa)"; text <=> Sizing.rm-max; input-type: InputType.number; edited => { Sizing.rm-edited(); } horizontal-stretch: 1; }
+        }
+        if Sizing.rm-msg != "": Text { text: Sizing.rm-msg; font-size: 10px; font-weight: 700; color: Theme.accent; wrap: word-wrap; }
+    }
+    if Sizing.show-patch: Toggle {
+        text: "Thread-locking patch / pellet on the drawing (nylon, 3–5 threads)";
+        checked <=> Sizing.patch;
+        toggled(v) => { Sizing.patch-toggled(v); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Dropdown { key: "sz.threadclass"; label: "9. Thread Class"; text: Sizing.thread-class-text; items: Sizing.thread-class-items; horizontal-stretch: 1; }
+        Dropdown { key: "sz.coating"; label: "10. Coating"; text: Sizing.coating-text; items: Sizing.coating-items; horizontal-stretch: 1.2; }
+        Field { label: "Batch Qty"; text <=> Sizing.batch; input-type: InputType.number; edited(t) => { Sizing.batch-edited(t); } horizontal-stretch: 0.9; }
+    }
+}
+
+component ShankCard inherits Card {
+    SectionLabel { text: Sizing.shank-title; }
+    // Heading machine: Auto / 1-die 2-blow / multi-station
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        Text { text: "HEADING MACHINE"; font-size: 10px; font-weight: 900; color: Theme.accent2; vertical-alignment: center; }
+        for o[i] in Sizing.header-options: Rectangle {
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Sizing.header-choice == i ? Theme.accent : Theme.border;
+            background: Sizing.header-choice == i ? Theme.accent : Theme.bg-elevated;
+            width: ho.preferred-width + 16px;
+            height: ho.preferred-height + 10px;
+            ho := Text { text: o; font-size: 10px; font-weight: 700; color: Sizing.header-choice == i ? Theme.bg-card : Theme.text-main; }
+            TouchArea { clicked => { Sizing.header-chosen(i); } }
+        }
+    }
+    if Sizing.header-note != "": Text {
+        text: Sizing.header-note;
+        font-size: 10px;
+        font-weight: Sizing.header-note-tone == 5 ? 700 : 400;
+        color: Sizing.header-note-tone == 5 ? Theme.red : Theme.text-muted;
+        wrap: word-wrap;
+    }
+    Lines { lines: Sizing.shank-lines; }
+    if Sizing.show-flange: HorizontalLayout { height: self.preferred-height;
+        spacing: 6px;
+        Field { label: "dc"; text <=> Sizing.flange-dc; edited => { Sizing.flange-edited(); } }
+        Field { label: "k"; text <=> Sizing.flange-k; edited => { Sizing.flange-edited(); } }
+        Field { label: "s"; text <=> Sizing.flange-s; edited => { Sizing.flange-edited(); } }
+        Field { label: "c"; text <=> Sizing.flange-c; edited => { Sizing.flange-edited(); } }
+    }
+    Lines { lines: Sizing.shank-lines2; }
+    if Sizing.show-grip: VerticalLayout { height: self.preferred-height;
+        spacing: 4px;
+        padding-top: 6px;
+        SectionLabel { text: "AEROSPACE GRIP CHECK"; }
+        Muted { text: "Enter the joint stack (total material thickness the bolt clamps, without washers)."; }
+        Field { label: Sizing.grip-label; text <=> Sizing.grip-stack; edited(t) => { Sizing.grip-edited(t); } }
+        Lines { lines: Sizing.grip-lines; }
+        if Sizing.grip-set-text != "": HorizontalLayout { height: self.preferred-height;
+            alignment: start;
+            Button2 { text: Sizing.grip-set-text; font-size: 11px; clicked => { Sizing.grip-set(); } }
+        }
+        Muted { text: "Uses the shortest plain shank (b max = b + 2P runout), so no incomplete thread sits in the joint. Check enough thread protrudes for washer + nut + at least one full thread beyond the nut (AC 43.13-1B)."; }
+    }
+}
+
+component GaugeSimulator inherits Panel {
+    pad: 12px;
+    HorizontalLayout { height: self.preferred-height;
+        spacing: 6px;
+        Image { source: Icons.speed; colorize: Theme.accent; width: 20px; height: 20px; }
+        Text { text: "Live Shop Gauge Simulator:"; font-size: 12px; font-weight: 700; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+        Rectangle {
+            border-radius: 6px;
+            background: Theme.tone(Sizing.gauge-tone);
+            width: gb.preferred-width + 16px;
+            height: gb.preferred-height + 8px;
+            gb := Text { text: Sizing.gauge-badge; font-size: 10px; font-weight: 900; color: white; }
+        }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Slider {
+            minimum: Sizing.gauge-min;
+            maximum: Sizing.gauge-max;
+            value: Sizing.gauge-value;
+            changed(v) => { Sizing.gauge-moved(v); }
+            horizontal-stretch: 1;
+        }
+        LineEdit {
+            width: 95px;
+            text <=> Sizing.gauge-text;
+            input-type: InputType.decimal;
+            edited(t) => { Sizing.gauge-typed(t); }
+        }
+    }
+    HorizontalLayout {
+        Text { text: Sizing.gauge-lo; font-size: 10px; font-family: Theme.mono; color: Theme.red; horizontal-stretch: 1; }
+        Text { text: Sizing.gauge-nom; font-size: 10px; font-family: Theme.mono; color: Theme.accent; font-weight: 700; horizontal-stretch: 1; horizontal-alignment: center; }
+        Text { text: Sizing.gauge-hi; font-size: 10px; font-family: Theme.mono; color: Theme.red; horizontal-stretch: 1; horizontal-alignment: right; }
+    }
+}
+
+component BlankCard inherits Card {
+    HorizontalLayout { height: self.preferred-height;
+        spacing: 8px;
+        VerticalLayout {
+            spacing: 4px;
+            horizontal-stretch: 1;
+            HorizontalLayout { alignment: start; Badge { text: Sizing.blank-badge; } }
+            Text { text: Sizing.blank-title; font-size: 13px; font-weight: 900; color: Theme.text-main; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: start;
+            Text { text: Sizing.blank-value; font-size: 22px; font-weight: 900; font-family: Theme.mono; color: Theme.accent2; horizontal-alignment: right; }
+            if Sizing.blank-jroot != "": Text { text: Sizing.blank-jroot; font-size: 8.5px; font-family: Theme.mono; color: Theme.accent; horizontal-alignment: right; wrap: word-wrap; width: 180px; }
+            Text { text: Sizing.blank-sub; font-size: 10px; font-family: Theme.mono; font-weight: 700; color: Theme.text-muted; horizontal-alignment: right; }
+        }
+    }
+    StatRow { stats: Sizing.blank-limits; }
+    GaugeSimulator { }
+}
+
+component LimitsCard inherits Card {
+    HorizontalLayout { alignment: start; Badge { text: Sizing.limits-badge; tint: Theme.accent; } }
+    Text { text: Sizing.limits-title; font-size: 13px; font-weight: 900; color: Theme.text-main; wrap: word-wrap; }
+    if Sizing.threaded: VerticalLayout { height: self.preferred-height;
+        spacing: 6px;
+        Panel {
+            pad: 8px;
+            HorizontalLayout { height: self.preferred-height;
+                Text { text: Sizing.major-title; font-size: 10px; font-weight: 700; color: Theme.text-muted; horizontal-stretch: 1; wrap: word-wrap; }
+                Text { text: Sizing.major-dev; font-size: 9px; font-family: Theme.mono; font-weight: 700; color: Theme.accent2; }
+            }
+            Triple { t: Sizing.major; }
+        }
+        Panel {
+            pad: 8px;
+            HorizontalLayout { height: self.preferred-height;
+                Text { text: Sizing.pitch-title; font-size: 10px; font-weight: 700; color: Theme.accent; horizontal-stretch: 1; wrap: word-wrap; }
+                Text { text: Sizing.pitch-tol; font-size: 9px; font-family: Theme.mono; font-weight: 700; color: Theme.text-muted; }
+            }
+            Triple { t: Sizing.pitchd; mid-size: 13px; }
+        }
+        Panel {
+            pad: 8px;
+            HorizontalLayout { height: self.preferred-height;
+                Text { text: Sizing.minor-title; font-size: 10px; font-weight: 700; color: Theme.text-muted; horizontal-stretch: 1; wrap: word-wrap; }
+                if Sizing.minor-root != "": Text { text: Sizing.minor-root; font-size: 9px; font-family: Theme.mono; font-weight: 700; color: Theme.accent2; }
+            }
+            Text { text: "BEFORE PLATING (as rolled)"; font-size: 8px; font-weight: 700; color: Theme.sky; }
+            Triple { t: Sizing.minor-before; mid-size: 11px; }
+            if Sizing.plating-title != "": VerticalLayout { height: self.preferred-height;
+                spacing: 2px;
+                padding-top: 4px;
+                Text { text: Sizing.plating-title; font-size: 8px; font-weight: 700; color: #F59E0B; wrap: word-wrap; }
+                Triple { t: Sizing.minor-after; mid-size: 11px; }
+            }
+        }
+        Panel {
+            pad: 8px;
+            HorizontalLayout { height: self.preferred-height;
+                spacing: 8px;
+                VerticalLayout {
+                    horizontal-stretch: 1.4;
+                    Text { text: Sizing.comp-title; font-size: 9px; font-weight: 900; color: Theme.accent2; wrap: word-wrap; }
+                    Text { text: Sizing.comp-text; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: "Pre-Plate Pitch Offset"; font-size: 9px; color: Theme.text-muted; horizontal-alignment: right; }
+                    Text { text: Sizing.comp-value; font-size: 11px; font-weight: 900; font-family: Theme.mono; color: Theme.accent2; horizontal-alignment: right; }
+                }
+            }
+        }
+    }
+    if Sizing.show-dims: Panel {
+        pad: 8px;
+        Text { text: Sizing.dims-title; font-size: 10px; font-weight: 700; color: Theme.text-muted; wrap: word-wrap; }
+        HorizontalLayout {
+            for d in Sizing.dims: VerticalLayout {
+                height: self.preferred-height;
+                horizontal-stretch: 1;
+                Text { text: d.k; font-size: 8px; color: Theme.text-muted; horizontal-alignment: center; }
+                Text { text: d.v; font-size: 11px; font-weight: 700; font-family: Theme.mono; color: Theme.text-main; horizontal-alignment: center; }
+            }
+        }
+        if Sizing.dims-interpolated: Text { text: "⚠ Interpolated — not from ISO/ASME table"; font-size: 8px; color: #F59E0B; }
+    }
+    Rectangle {
+        border-radius: 6px;
+        background: Theme.bg-elevated;
+        height: vl.preferred-height;
+        vl := VerticalLayout {
+            padding: 8px;
+            spacing: 4px;
+            Text { text: "VOLUME — HEAD AND TOTAL"; font-size: 9px; font-weight: 900; color: Theme.accent2; }
+            StatRow { stats: Sizing.volumes; boxed: false; }
+            Text { text: Sizing.volume-note; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+        }
+    }
+    if Sizing.show-raw: Rectangle {
+        border-radius: 6px;
+        background: Theme.bg-elevated;
+        height: rl.preferred-height;
+        rl := VerticalLayout {
+            padding: 8px;
+            spacing: 4px;
+            Text { text: Sizing.raw-title; font-size: 9px; font-weight: 900; color: Theme.accent2; }
+            StatRow { stats: Sizing.raw-stats; boxed: false; }
+            HorizontalLayout {
+                spacing: 6px;
+                Field { label: "Wire Ø stocked (mm)"; text <=> Sizing.raw-dias; edited => { Sizing.raw-edited(); } horizontal-stretch: 2; }
+                Field { label: "Coil kg"; text <=> Sizing.raw-coil; input-type: InputType.number; edited => { Sizing.raw-edited(); } horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                Text { text: "Ø mm"; font-size: 8px; font-weight: 900; color: Theme.text-muted; horizontal-stretch: 0.9; }
+                Text { text: "CUT-OFF"; font-size: 8px; font-weight: 900; color: Theme.text-muted; horizontal-stretch: 1.1; }
+                Text { text: "kg/m"; font-size: 8px; font-weight: 900; color: Theme.text-muted; horizontal-stretch: 0.9; }
+                Text { text: "LENGTH"; font-size: 8px; font-weight: 900; color: Theme.text-muted; horizontal-stretch: 1.2; }
+                Text { text: "COILS"; font-size: 8px; font-weight: 900; color: Theme.text-muted; horizontal-stretch: 0.8; }
+            }
+            for o in Sizing.raw-rows: VerticalLayout {
+                property <color> tint: !o.feasible ? Theme.text-muted : o.best ? Theme.accent : Theme.text-main;
+                height: self.preferred-height;
+                spacing: 1px;
+                HorizontalLayout {
+                    Text { text: o.dia; font-size: 10px; font-family: Theme.mono; font-weight: o.best ? 900 : 400; color: tint; horizontal-stretch: 0.9; }
+                    Text { text: o.cutoff; font-size: 10px; font-family: Theme.mono; color: tint; horizontal-stretch: 1.1; }
+                    Text { text: o.kgm; font-size: 10px; font-family: Theme.mono; color: tint; horizontal-stretch: 0.9; }
+                    Text { text: o.length; font-size: 10px; font-family: Theme.mono; color: tint; horizontal-stretch: 1.2; }
+                    Text { text: o.coils; font-size: 10px; font-family: Theme.mono; color: tint; horizontal-stretch: 0.8; }
+                }
+                HorizontalLayout { height: self.preferred-height; padding-left: 6px; Text { text: o.detail; font-size: 8.5px; color: Theme.text-muted; wrap: word-wrap; } }
+                for c in o.cautions: HorizontalLayout { height: self.preferred-height; padding-left: 6px; Text { text: c; font-size: 8.5px; color: Theme.red; wrap: word-wrap; } }
+            }
+            Text { text: Sizing.raw-note; font-size: 8.5px; color: Theme.text-muted; wrap: word-wrap; }
+        }
+    }
+    StatRow { stats: Sizing.bottom-stats; }
+    Panel {
+        pad: 8px;
+        HorizontalLayout { height: self.preferred-height;
+            spacing: 8px;
+            Text { text: Sizing.sourcing[0].k; font-size: 9px; font-weight: 700; color: Theme.text-muted; vertical-alignment: top; }
+            Text { text: Sizing.sourcing[0].v; font-size: 10px; font-weight: 700; font-family: Theme.mono; color: Theme.tone(Sizing.sourcing[0].tone); horizontal-alignment: right; horizontal-stretch: 1; wrap: word-wrap; }
+        }
+        HorizontalLayout { height: self.preferred-height;
+            spacing: 8px;
+            Text { text: Sizing.sourcing[1].k; font-size: 9px; font-weight: 700; color: Theme.text-muted; vertical-alignment: top; }
+            Text { text: Sizing.sourcing[1].v; font-size: 10px; font-weight: 700; font-family: Theme.mono; color: Theme.tone(Sizing.sourcing[1].tone); horizontal-alignment: right; horizontal-stretch: 1; wrap: word-wrap; }
+        }
+        HorizontalLayout { height: self.preferred-height;
+            spacing: 8px;
+            Text { text: Sizing.sourcing[2].k; font-size: 9px; font-weight: 700; color: Theme.text-muted; vertical-alignment: top; }
+            Text { text: Sizing.sourcing[2].v; font-size: 10px; font-weight: 700; font-family: Theme.mono; color: Theme.tone(Sizing.sourcing[2].tone); horizontal-alignment: right; horizontal-stretch: 1; wrap: word-wrap; }
+        }
+        HorizontalLayout { height: self.preferred-height;
+            spacing: 8px;
+            Text { text: Sizing.sourcing[3].k; font-size: 9px; font-weight: 400; color: Theme.text-muted; vertical-alignment: top; }
+            Text { text: Sizing.sourcing[3].v; font-size: 10px; font-weight: 700; font-family: Theme.mono; color: Theme.tone(Sizing.sourcing[3].tone); horizontal-alignment: right; horizontal-stretch: 1; wrap: word-wrap; }
+        }
+    }
+}
+
+component DrawingCard inherits Card {
+    pad: 10px;
+    HorizontalLayout {
+        Text { text: Sizing.view-3d ? "3D PARAMETRIC CAD MODEL" : "2D ENGINEERING BLUEPRINT"; font-size: 11px; font-weight: 900; color: Theme.accent; vertical-alignment: center; horizontal-stretch: 1; }
+        Rectangle {
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.bg-elevated;
+            width: seg.preferred-width + 4px;
+            height: 26px;
+            seg := HorizontalLayout {
+                padding: 2px;
+                for t[i] in ["2D Canvas", "3D CAD"]: Rectangle {
+                    property <bool> on: (i == 1) == Sizing.view-3d;
+                    border-radius: 4px;
+                    background: on ? Theme.accent : transparent;
+                    width: st.preferred-width + 16px;
+                    st := Text { text: t; font-size: 10px; font-weight: 700; color: on ? white : Theme.text-muted; }
+                    TouchArea { clicked => { Sizing.view-3d = i == 1; } }
+                }
+            }
+        }
+    }
+    img := Rectangle {
+        height: self.width * (Sizing.view-3d ? 0.85 : 1.25);
+        changed width => { Sizing.drawing-size(self.width, self.height); }
+        Image {
+            source: Sizing.view-3d ? Sizing.drawing-3d : Sizing.drawing;
+            width: parent.width;
+            height: parent.height;
+            image-fit: contain;
+        }
+        if Sizing.view-3d: TouchArea {
+            property <length> px;
+            property <length> py;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) {
+                    self.px = self.mouse-x;
+                    self.py = self.mouse-y;
+                }
+            }
+            moved => {
+                Sizing.drag-3d(self.mouse-x - self.px, self.mouse-y - self.py);
+                self.px = self.mouse-x;
+                self.py = self.mouse-y;
+            }
+        }
+    }
+}
+
+export component SizingScreen inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        width: root.visible-width;
+        height: self.preferred-height;
+        padding: 8px;
+        spacing: 8px;
+        PokaYokePanel { }
+        HorizontalLayout {
+            spacing: 8px;
+            Button2 { text: "Export CAD DXF"; icon: Icons.architecture; horizontal-stretch: 1; clicked => { Sizing.export-dxf(); } }
+            Button2 { text: "Export MTC Report"; icon: Icons.verified; tint: Theme.accent2; horizontal-stretch: 1; clicked => { Sizing.export-report(); } }
+        }
+        SelectorCard { }
+        if Sizing.show-shank-card: ShankCard { }
+        if Sizing.show-blank: BlankCard { }
+        LimitsCard { }
+        DrawingCard { }
+    }
+}
