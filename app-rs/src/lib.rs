@@ -53,6 +53,7 @@ impl App {
         });
         app.wire();
         screens::sizing::wire(&app);
+        screens::catalog::wire(&app);
         app.apply_settings();
         app.recalc();
         Ok(app)
@@ -185,7 +186,9 @@ impl App {
         let me = Rc::downgrade(self);
         shell.on_open_pricing(move || {
             if let Some(app) = me.upgrade() {
-                app.toast("Plans: coming in the next step of the port");
+                let p = app.ui.global::<Pricing>();
+                p.set_tier(app.state.borrow().current_tier.clone().into());
+                p.set_open(true);
             }
         });
         let me = Rc::downgrade(self);
@@ -195,6 +198,15 @@ impl App {
             }
         });
 
+        let me = Rc::downgrade(self);
+        ui.global::<Pricing>().on_choose(move |t| {
+            if let Some(app) = me.upgrade() {
+                app.state.borrow_mut().current_tier = t.to_string();
+                app.ui.global::<Shell>().set_tier(t);
+                app.ui.global::<Pricing>().set_open(false);
+                app.save();
+            }
+        });
         let me = Rc::downgrade(self);
         ui.on_disclaimer_ok(move || {
             if let Some(app) = me.upgrade() {
@@ -341,6 +353,16 @@ pub fn screenshot_setup(app: &AppRc, tab: i32, theme: i32, extra: &[String]) {
         if let Some(n) = e.strip_prefix("font:") {
             app.state.borrow_mut().font_option = FONT_OPTIONS.get(n.parse::<usize>().unwrap_or(0)).map(|f| f.0).unwrap_or("ROBOTO_MONO").into();
             app.apply_settings();
+        }
+        if e == "catalog" {
+            screens::catalog::open(app);
+        }
+        if let Some(t) = e.strip_prefix("catalog:") {
+            screens::catalog::open(app);
+            app.ui.global::<Catalog>().set_tab(t.parse().unwrap_or(0));
+        }
+        if e == "pricing" {
+            app.ui.global::<Shell>().invoke_open_pricing();
         }
         if e == "3d" {
             app.ui.global::<Sizing>().set_view_3d(true);

@@ -6,8 +6,10 @@ import { PickerSheet, Picker, Toast, ToastView, Button2 } from "widgets.slint";
 import { ScrollView } from "std-widgets.slint";
 import { SizingScreen, Sizing, Line, PyIssue, WireRow, Triple3, Stat3 } from "sizing.slint";
 import { Kv, PickItem } from "widgets.slint";
+import { CatalogDialog, Catalog, CatItem, PresetItem } from "catalog.slint";
+import { PricingDialog, Pricing } from "pricing.slint";
 
-export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem }
+export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing }
 
 export global L10n {
     in-out property <[string]> tabs: ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Images & Video", "8. Quality"];
@@ -305,6 +307,8 @@ export component AppWindow inherits Window {
         hint => { root.zoom-hint(); }
     }
 
+    CatalogDialog { width: parent.width; height: parent.height; }
+    PricingDialog { width: parent.width; height: parent.height; }
     PickerSheet { width: parent.width; height: parent.height; }
 
     if root.disclaimer-visible && !root.intro-visible: Rectangle {

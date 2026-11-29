@@ -1095,6 +1095,9 @@ pub fn wire(app: &std::rc::Rc<App>) {
             gauge(&app.sizing.borrow(), &app.ui.global::<Sizing>(), &r);
         }
     });
+    on!(on_add_alloy, |app| {
+        super::catalog::open(&app);
+    });
     on!(on_view_changed, |app| {
         redraw(&app);
     });

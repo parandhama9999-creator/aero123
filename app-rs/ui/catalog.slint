@@ -1,0 +1,220 @@
+// "+ Add Alloy": the materials catalogue, the preset alloys and the custom alloy form.
+
+import { Theme, Icons } from "theme.slint";
+import { Button2, Field, Toggle } from "widgets.slint";
+import { LineEdit, ScrollView } from "std-widgets.slint";
+
+export struct CatItem { key: string, name: string, aero: bool, line: string, selected: bool }
+export struct PresetItem { key: string, name: string, line: string, std: string, added: bool }
+
+export global Catalog {
+    in-out property <bool> open;
+    in-out property <int> tab;
+    in property <string> subtitle;
+    in property <int> count;
+    in-out property <string> query;
+    in property <[CatItem]> items;
+    in property <[PresetItem]> presets;
+    in-out property <string> c-key;
+    in-out property <string> c-name;
+    in-out property <string> c-uts: "1050";
+    in-out property <string> c-density: "7.85";
+    in-out property <string> c-km: "0.020";
+    in-out property <string> c-yield: "940";
+    in-out property <string> c-vc: "120";
+    in-out property <string> c-hardness: "34 – 40 HRC";
+    in-out property <string> c-standard;
+    in-out property <bool> c-aero;
+    in property <string> c-errors;
+    callback search(string);
+    callback select(string);
+    callback add-preset(string);
+    callback form-changed();
+    callback save-custom();
+}
+
+component Tab3 inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked;
+    horizontal-stretch: 1;
+    height: 40px;
+    Text { text: root.text; font-size: 11px; font-weight: 700; color: root.on ? Theme.accent : Theme.text-muted; }
+    Rectangle { y: parent.height - 3px; height: 3px; background: root.on ? Theme.accent : transparent; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component CatalogDialog inherits Rectangle {
+    visible: Catalog.open;
+    background: #00000099;
+    TouchArea { clicked => { Catalog.open = false; } }
+    Rectangle {
+        x: parent.width * 0.025;
+        width: parent.width * 0.95;
+        y: parent.height * 0.06;
+        height: parent.height * 0.88;
+        background: Theme.bg-card;
+        border-radius: 16px;
+        border-width: 1px;
+        border-color: Theme.border;
+        TouchArea { }
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                height: self.preferred-height;
+                spacing: 10px;
+                Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 8px;
+                    background: Theme.accent.with-alpha(0.15);
+                    Image { source: Icons.science; colorize: Theme.accent; width: 20px; height: 20px; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text { text: "Materials Catalog & Alloy Manager"; font-size: 15px; font-weight: 900; color: Theme.text-main; wrap: word-wrap; }
+                    Text { text: Catalog.subtitle; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
+                }
+                Image {
+                    source: Icons.close;
+                    colorize: Theme.text-muted;
+                    width: 28px;
+                    height: 28px;
+                    TouchArea { clicked => { Catalog.open = false; } }
+                }
+            }
+            Rectangle {
+                background: Theme.bg-elevated;
+                height: 40px;
+                HorizontalLayout {
+                    Tab3 { text: "Catalog (" + Catalog.count + ")"; on: Catalog.tab == 0; clicked => { Catalog.tab = 0; } }
+                    Tab3 { text: "Quick Presets"; on: Catalog.tab == 1; clicked => { Catalog.tab = 1; } }
+                    Tab3 { text: "+ Custom Alloy"; on: Catalog.tab == 2; clicked => { Catalog.tab = 2; } }
+                }
+            }
+            if Catalog.tab == 0: VerticalLayout {
+                spacing: 8px;
+                vertical-stretch: 1;
+                LineEdit {
+                    placeholder-text: "Search by name, key, or UTS (e.g. 4140, Inconel, 1040)...";
+                    text <=> Catalog.query;
+                    edited(t) => { Catalog.search(t); }
+                }
+                ScrollView {
+                    vertical-stretch: 1;
+                    content-width: self.visible-width;
+                    content-height: cl.preferred-height;
+                    cl := VerticalLayout {
+                        width: parent.visible-width;
+                        height: self.preferred-height;
+                        spacing: 6px;
+                        for m in Catalog.items: Rectangle {
+                            height: ml.preferred-height;
+                            border-radius: 8px;
+                            background: m.selected ? Theme.accent.with-alpha(0.12) : Theme.bg-elevated;
+                            border-width: m.selected ? 1.5px : 1px;
+                            border-color: m.selected ? Theme.accent : Theme.border;
+                            ml := HorizontalLayout {
+                                padding: 10px;
+                                spacing: 8px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 2px;
+                                    HorizontalLayout {
+                                        height: self.preferred-height;
+                                        spacing: 6px;
+                                        Text { text: m.name; font-size: 12px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; horizontal-stretch: 1; }
+                                        if m.aero: Rectangle {
+                                            width: at.preferred-width + 8px;
+                                            height: at.preferred-height + 2px;
+                                            border-radius: 4px;
+                                            background: Theme.accent2.with-alpha(0.2);
+                                            at := Text { text: "AERO"; font-size: 9px; font-weight: 900; color: Theme.accent2; }
+                                        }
+                                    }
+                                    Text { text: m.line; font-size: 10px; color: Theme.text-muted; font-family: Theme.mono; wrap: word-wrap; }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    if m.selected: Image { source: Icons.check; colorize: Theme.green; width: 20px; height: 20px; }
+                                    if !m.selected: Button2 { text: "Select"; clicked => { Catalog.select(m.key); } }
+                                }
+                            }
+                            TouchArea { clicked => { Catalog.select(m.key); } }
+                        }
+                    }
+                }
+            }
+            if Catalog.tab == 1: VerticalLayout {
+                spacing: 8px;
+                vertical-stretch: 1;
+                Text { text: "PRE-ENGINEERED SPECIALTY & AEROSPACE ALLOYS"; font-size: 10px; font-weight: 900; color: Theme.accent2; }
+                Text { text: "Tap any preset below to register it into your active materials list:"; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
+                for c in Catalog.presets: Rectangle {
+                    height: pl.preferred-height;
+                    border-radius: 10px;
+                    background: Theme.bg-elevated;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    pl := HorizontalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text { text: c.name; font-size: 12px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                            Text { text: c.line; font-size: 10px; color: Theme.text-muted; font-family: Theme.mono; wrap: word-wrap; }
+                            Text { text: c.std; font-size: 10px; color: Theme.accent; wrap: word-wrap; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Button2 { text: c.added ? "Select" : "Add"; icon: c.added ? Icons.check : Icons.add; filled: true; tint: c.added ? Theme.green : Theme.accent; clicked => { Catalog.add-preset(c.key); } }
+                        }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+            }
+            if Catalog.tab == 2: ScrollView {
+                vertical-stretch: 1;
+                content-width: self.visible-width;
+                content-height: fl.preferred-height;
+                fl := VerticalLayout {
+                    width: parent.visible-width;
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    Text { text: "ENTER CUSTOM ALLOY SPECIFICATIONS"; font-size: 10px; font-weight: 900; color: Theme.accent2; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Field { label: "Alloy Code (e.g. INCONEL625)"; text <=> Catalog.c-key; input-type: InputType.text; edited => { Catalog.form-changed(); } horizontal-stretch: 1.4; }
+                        Field { label: "UTS (MPa)"; text <=> Catalog.c-uts; edited => { Catalog.form-changed(); } horizontal-stretch: 1; }
+                    }
+                    Field { label: "Full Material Name (e.g. Inconel 625 AMS 5666)"; text <=> Catalog.c-name; input-type: InputType.text; edited => { Catalog.form-changed(); } }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Field { label: "Density (g/cm³)"; text <=> Catalog.c-density; edited => { Catalog.form-changed(); } }
+                        Field { label: "km Blank Factor (0.01-0.03)"; text <=> Catalog.c-km; edited => { Catalog.form-changed(); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Field { label: "Yield Strength (MPa)"; text <=> Catalog.c-yield; edited => { Catalog.form-changed(); } }
+                        Field { label: "Cutting Speed Vc (m/min)"; text <=> Catalog.c-vc; edited => { Catalog.form-changed(); } }
+                    }
+                    Field { label: "Target Hardness"; text <=> Catalog.c-hardness; input-type: InputType.text; edited => { Catalog.form-changed(); } }
+                    Field { label: "Material / Heat-Treatment Specification (e.g. AMS 5666)"; text <=> Catalog.c-standard; input-type: InputType.text; edited => { Catalog.form-changed(); } }
+                    Toggle { text: "Aerospace-grade alloy (warm forming, aero NDT and cost model)"; checked <=> Catalog.c-aero; toggled => { Catalog.form-changed(); } }
+                    if Catalog.c-errors != "": Text { text: Catalog.c-errors; font-size: 10px; color: Theme.red; wrap: word-wrap; }
+                    Button2 {
+                        text: "Add Custom Material to Catalog";
+                        icon: Icons.add;
+                        filled: true;
+                        font-size: 13px;
+                        enabled: Catalog.c-errors == "";
+                        height: 44px;
+                        clicked => { Catalog.save-custom(); }
+                    }
+                }
+            }
+        }
+    }
+}
