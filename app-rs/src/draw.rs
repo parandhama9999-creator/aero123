@@ -50,6 +50,8 @@ pub enum Font {
 static ROBOTO: &[u8] = include_bytes!("../ui/fonts/roboto.ttf");
 static ROBOTO_MONO: &[u8] = include_bytes!("../ui/fonts/roboto_mono.ttf");
 static DANCING_SCRIPT: &[u8] = include_bytes!("../ui/fonts/dancing_script.ttf");
+/// Fallback for characters the bundled subset fonts lack (→, ≤, ✓ …)
+static DEJAVU: &[u8] = include_bytes!("../ui/fonts/dejavu_sans.ttf");
 
 impl Font {
     fn data(self) -> &'static [u8] {
@@ -94,44 +96,57 @@ pub struct TextRun {
 
 impl TextRun {
     pub fn shape(text: &str, font: Font, size: f32) -> TextRun {
-        let f = FontRef::from_index(font.data(), 0).expect("built-in font");
-        let vars = [("wght", font.weight())];
-        let m = f.metrics(&[]).scale(size);
-        let mut placed: Vec<(u16, f32, f32)> = Vec::new();
+        let primary = FontRef::from_index(font.data(), 0).expect("built-in font");
+        let fallback = FontRef::from_index(DEJAVU, 0).expect("built-in font");
+        let m = primary.metrics(&[]).scale(size);
+        // Split into runs by which font has the character
+        let cmap = primary.charmap();
+        let mut runs: Vec<(bool, String)> = Vec::new();
+        for ch in text.chars() {
+            let fb = cmap.map(ch) == 0 && !ch.is_whitespace();
+            match runs.last_mut() {
+                Some((f, s)) if *f == fb => s.push(ch),
+                _ => runs.push((fb, ch.to_string())),
+            }
+        }
+        let mut glyphs = Vec::new();
         let mut pen = 0.0f32;
-        SHAPE.with(|ctx| {
-            let mut ctx = ctx.borrow_mut();
-            let mut shaper = ctx.builder(f).size(size).variations(&vars[..]).build();
-            shaper.add_str(text);
-            shaper.shape_with(|cluster| {
-                for g in cluster.glyphs {
-                    placed.push((g.id, pen + g.x, g.y));
-                    pen += g.advance;
-                }
+        for (fb, part) in runs {
+            let (f, vars): (FontRef, Vec<(&str, f32)>) = if fb { (fallback, vec![]) } else { (primary, vec![("wght", font.weight())]) };
+            let mut placed: Vec<(u16, f32, f32)> = Vec::new();
+            SHAPE.with(|ctx| {
+                let mut ctx = ctx.borrow_mut();
+                let mut shaper = ctx.builder(f).size(size).variations(&vars[..]).build();
+                shaper.add_str(&part);
+                shaper.shape_with(|cluster| {
+                    for g in cluster.glyphs {
+                        placed.push((g.id, pen + g.x, g.y));
+                        pen += g.advance;
+                    }
+                });
             });
-        });
-        let mut glyphs = Vec::with_capacity(placed.len());
-        SCALE.with(|ctx| {
-            let mut ctx = ctx.borrow_mut();
-            let mut scaler = ctx.builder(f).size(size).hint(false).variations(&vars[..]).build();
-            for (id, x, y) in placed {
-                let Some(outline) = scaler.scale_outline(id) else { continue };
-                let mut pb = PathBuilder::new();
-                // Font outlines are y-up; the canvas is y-down
-                for c in outline.path().commands() {
-                    match c {
-                        Command::MoveTo(p) => pb.move_to(p.x, -p.y),
-                        Command::LineTo(p) => pb.line_to(p.x, -p.y),
-                        Command::QuadTo(a, p) => pb.quad_to(a.x, -a.y, p.x, -p.y),
-                        Command::CurveTo(a, b, p) => pb.cubic_to(a.x, -a.y, b.x, -b.y, p.x, -p.y),
-                        Command::Close => pb.close(),
+            SCALE.with(|ctx| {
+                let mut ctx = ctx.borrow_mut();
+                let mut scaler = ctx.builder(f).size(size).hint(false).variations(&vars[..]).build();
+                for (id, x, y) in placed {
+                    let Some(outline) = scaler.scale_outline(id) else { continue };
+                    let mut pb = PathBuilder::new();
+                    // Font outlines are y-up; the canvas is y-down
+                    for c in outline.path().commands() {
+                        match c {
+                            Command::MoveTo(p) => pb.move_to(p.x, -p.y),
+                            Command::LineTo(p) => pb.line_to(p.x, -p.y),
+                            Command::QuadTo(a, p) => pb.quad_to(a.x, -a.y, p.x, -p.y),
+                            Command::CurveTo(a, b, p) => pb.cubic_to(a.x, -a.y, b.x, -b.y, p.x, -p.y),
+                            Command::Close => pb.close(),
+                        }
+                    }
+                    if let Some(p) = pb.finish().and_then(|p| p.transform(Transform::from_translate(x, -y))) {
+                        glyphs.push((p, x));
                     }
                 }
-                if let Some(p) = pb.finish().and_then(|p| p.transform(Transform::from_translate(x, -y))) {
-                    glyphs.push((p, x));
-                }
-            }
-        });
+            });
+        }
         TextRun { width: pen, ascent: m.ascent, descent: m.descent, glyphs, bold: if font.synthetic_bold() { size * 0.045 } else { 0.0 } }
     }
 
