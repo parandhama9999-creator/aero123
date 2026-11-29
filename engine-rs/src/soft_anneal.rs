@@ -47,6 +47,10 @@ const MEDIUM: &str = "Medium — consistent secondary sources";
 const DISPUTED: &str = "Medium — sources disagree";
 const LOW: &str = "Low — verify against GOST / TU before use";
 
+const A286_TEMP: &str = "982 °C (1800 °F) for heading wire — the softest condition (about 620 MPa); 899 °C (1650 °F) leaves the wire stronger";
+const A286_SOURCE: &str = "Aircraft Materials; High Temp Metals; Rolled Alloys (AMS 5731 / 5732 / 5737); ATI and Upmet A286 datasheets";
+const A286_NOTE: &str = "ATI supplies solution-annealed A286 at 724 MPa (105 ksi) maximum tensile and 90 HRB maximum; Upmet reports about 620 MPa (90 ksi) after 982 °C.";
+
 const fn mc(temperature_c: &'static str, hold: &'static str, cooling: &'static str, source: &'static str, confidence: &'static str, note: &'static str) -> MillAnnealCycle {
     MillAnnealCycle { temperature_c, hold, cooling, source, confidence, note, shop_soak_h: None }
 }
@@ -69,7 +73,8 @@ pub const MILL_ANNEAL: &[(&str, MillAnnealCycle)] = &[
         ),
         shop_soak_h: Some(1.0),
     }),
-    ("A286", mc("982 °C (1800 °F); 899 °C (1650 °F) for more ductility", "1 h", "Water or oil quench", "Aircraft Materials; High Temp Metals; Rolled Alloys (AMS 5731 / 5732 / 5737)", HIGH, "")),
+    ("A286", mc(A286_TEMP, "1 h", "Water or oil quench", A286_SOURCE, HIGH, A286_NOTE)),
+    ("A453_660", mc(A286_TEMP, "1 h", "Water or oil quench", A286_SOURCE, HIGH, A286_NOTE)),
     ("WASPALOY", mc(
         "996 – 1038 °C (1825 – 1900 °F); 1049 °C (1920 °F) quoted for wire",
         "1 – 4 h (Upmet 1 h, Haynes 2 h, Special Metals 4 h)",
@@ -115,8 +120,11 @@ pub fn hb_to_hrb(hb: f64) -> Option<f64> {
 }
 
 /// Pulls "480 – 560" out of "480 – 560 MPa (Spheroidized Annealed Wire, >85% globular)".
+/// Only numbers before the first "MPa" count, so a standard number in the text ("Rm not published ... AMS 5842")
+/// is never read as a strength.
 pub fn parse_uts_range(s: &str) -> Option<(f64, f64)> {
-    let range: Vec<f64> = find_numbers(s).into_iter().filter(|&v| v >= 100.0).collect();
+    let end = s.to_ascii_uppercase().find("MPA")?;
+    let range: Vec<f64> = find_numbers(&s[..end]).into_iter().filter(|&v| v >= 100.0).collect();
     match range.len() {
         0 => None,
         1 => Some((range[0], range[0])),
@@ -134,6 +142,100 @@ fn substring_after<'a>(s: &'a str, d: &str) -> &'a str {
 }
 fn substring_before_last<'a>(s: &'a str, d: &str) -> &'a str {
     s.rfind(d).map(|i| &s[..i]).unwrap_or(s)
+}
+
+/// The shop's requirement for headable wire: tensile strength after the anneal, MPa.
+pub const HEADING_RM_MIN: f64 = 500.0;
+pub const HEADING_RM_MAX: f64 = 700.0;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Reach {
+    Yes,
+    Borderline,
+    No,
+}
+
+/// Published softest-condition strengths for the grades that sit at or above the requirement, with the source.
+const HEADING_REFS: &[(&str, Reach, &str, &str)] = &[
+    ("4140", Reach::Yes, "about 630 MPa spheroidize annealed (+AC, 42CrMo4)", "EN 10263-4 grade data (SteelNumber, Matmatch)"),
+    ("42CRMO4", Reach::Yes, "about 630 MPa spheroidize annealed (+AC)", "EN 10263-4 grade data (SteelNumber, Matmatch)"),
+    ("41CR4", Reach::Yes, "about 620 MPa spheroidize annealed (+AC)", "EN 10263-4 grade data (Matmatch)"),
+    ("A286", Reach::Yes, "about 620 MPa after solution treatment at 982 °C; 724 MPa max as supplied", "ATI and Upmet A286 datasheets"),
+    ("A453_660", Reach::Yes, "about 620 MPa after solution treatment at 982 °C; 724 MPa max as supplied (A286-type)", "ATI and Upmet A286 datasheets"),
+    ("MONEL_K500", Reach::Yes, "about 638 MPa annealed and water quenched", "Special Metals MONEL K-500 datasheet"),
+    ("H11_H13", Reach::Borderline, "about 690 MPa annealed (192 – 235 HB), H13 data", "H13 producer datasheets"),
+    ("INCOLOY_825", Reach::Borderline, "about 690 – 720 MPa annealed", "Special Metals INCOLOY 825 bulletin; corrosion-alloy data tables"),
+    ("4340", Reach::Borderline, "about 690 – 745 MPa annealed (217 HB)", "4340 producer and supplier datasheets"),
+    ("DUPLEX_2205", Reach::Borderline, "620 – 655 MPa specified minimum annealed; heats commonly test higher", "Ulbrich, Rolled Alloys, Langley Alloys 2205 datasheets"),
+    ("INCONEL718", Reach::No, "790 – 1000 MPa annealed wire (830 – 965 MPa after 980 °C); 788 MPa measured after the shop's 1010 °C / 1 h", "Specialty Metals INCONEL 718 wire and strip datasheets; shop test"),
+    ("WASPALOY", Reach::No, "about 890 – 1070 MPa solution annealed", "Haynes Waspaloy datasheet"),
+    ("TI_GR5", Reach::No, "above 825 MPa: AMS 4928 annealed sets 825 MPa minimum yield", "SAE AMS 4928"),
+    ("17_4PH", Reach::No, "about 1030 MPa in Condition A, and still about 850 MPa over-aged (H1150-M)", "17-4PH producer datasheets (ASTM A564 / AMS 5643)"),
+];
+
+/// Supply states that are work-hardened or aged, not annealed: their catalogue Rm is not the soft wire.
+const HARD_SUPPLY: &[&str] = &["COLD DRAWN", "HALF-HARD", "HALF HARD", "HARD DRAWN", "STRAIN HARDENED", "FORGED STOCK", "EXTRUDED", "T4", "T6", "T7", "T8", "T9"];
+
+fn supplied_hard(cond_upper: &str) -> bool {
+    HARD_SUPPLY.iter().any(|k| {
+        cond_upper.match_indices(k).any(|(i, _)| {
+            let before = cond_upper[..i].chars().next_back();
+            let after = cond_upper[i + k.len()..].chars().next();
+            // temper codes as whole words: "T6", "T736", but not inside another word
+            !before.is_some_and(|c| c.is_ascii_alphanumeric()) && (k.len() > 2 || !after.is_some_and(|c| c.is_ascii_alphabetic()))
+        })
+    })
+}
+
+/// The soft-anneal card's first line: can this grade be cold forged from wire annealed to the shop's
+/// 500 – 700 MPa heading requirement, and how soft does the wire get.
+fn heading_requirement_note(material: &MaterialInfo, route: AnnealRoute, uts: Option<(f64, f64)>) -> String {
+    let band = format!("{} – {} MPa", fmt0(HEADING_RM_MIN), fmt0(HEADING_RM_MAX));
+    if let Some((_, reach, value, source)) = HEADING_REFS.iter().find(|r| r.0.eq_ignore_ascii_case(&material.key)) {
+        return match reach {
+            Reach::Yes => format!("Cold forging ✔ — the {band} heading requirement is met when the anneal below is run in full: {value} ({source})."),
+            Reach::Borderline => format!(
+                "Cold forging possible, at the top of the {band} heading band: {value} ({source}). Run the full anneal below, order wire certified ≤ {} MPa, and accept each heat on its certificate.",
+                fmt0(HEADING_RM_MAX)
+            ),
+            Reach::No => format!(
+                "Cold forging at {band}: not reachable by annealing — the softest published condition is {value} ({source}). Head warm / hot, choose another grade, or agree a deviation with the customer."
+            ),
+        };
+    }
+    let cond = material.raw_material_sourcing_uts_mpa.to_uppercase();
+    if cond.contains("NO ANNEAL") {
+        return format!(
+            "Cold forged / driven as received: the catalogue supplies this grade in its working temper with no anneal ({}). The {band} band is for annealed steel wire and does not apply here.",
+            material.raw_material_sourcing_uts_mpa
+        );
+    }
+    let Some((lo, hi)) = uts else {
+        return format!("Cold forging: no annealed strength is published for this grade in the catalogue — take it from the wire supplier's certificate and check it against {band}.");
+    };
+    let range = format!("{} – {} MPa", fmt0(lo), fmt0(hi));
+    if route == AnnealRoute::ANNEAL_REQUIRED || supplied_hard(&cond) {
+        return format!(
+            "Cold forging: the catalogue's {range} is the hard supply state ({}), not annealed wire. Anneal before heading (or buy annealed wire): the annealed wire is softer than this — check its value against {band} on the certificate.",
+            if cond.contains('(') { substring_before_last(substring_after(&material.raw_material_sourcing_uts_mpa, "("), ")") } else { material.raw_material_sourcing_uts_mpa.as_str() }
+        );
+    }
+    if hi < HEADING_RM_MIN {
+        format!("Cold forging ✔ — very soft: annealed wire {range}, below the {band} band, so it forms even more easily. The finished strength comes from the cold work and any later heat treatment, not from the wire.")
+    } else if hi <= HEADING_RM_MAX {
+        format!("Cold forging ✔ — annealed wire {range}, within the {band} heading requirement or softer.")
+    } else if lo <= HEADING_RM_MAX {
+        format!(
+            "Cold forging possible: the annealed range {range} runs above {} MPa. Run the full anneal below, order wire certified ≤ {} MPa, and accept each heat on its certificate.",
+            fmt0(HEADING_RM_MAX),
+            fmt0(HEADING_RM_MAX)
+        )
+    } else {
+        format!(
+            "Cold forging at {band}: not reachable by annealing on the catalogue's data — the annealed wire starts at {} MPa and no softer published condition is on file. Head warm / hot, ask the wire supplier for its softest condition, or agree a deviation.",
+            fmt0(lo)
+        )
+    }
 }
 
 pub fn build(material: &MaterialInfo) -> SoftAnnealSpec {
@@ -225,6 +327,17 @@ pub fn build(material: &MaterialInfo) -> SoftAnnealSpec {
                 unsourced.push("Exact A1 for this grade".into());
             }
             let a1 = ac1.unwrap_or(A1_PLAIN_CARBON_C);
+            notes.push(if material.key.eq_ignore_ascii_case("4340") {
+                "Softest 4340 for cold forging (published spheroidize cycle): austenitize at 750 °C, furnace cool to 705 °C, then cool at about 3 °C/h to 565 °C (4340 producer datasheet). It takes far longer than the sub-critical soak below.".to_string()
+            } else {
+                format!(
+                    "Softest wire for cold forging — intercritical spheroidize (ASM Handbook Vol. 4A, spheroidizing): heat just above A1, to {} – {} °C, hold until the whole charge is at temperature, then furnace cool very slowly (a few °C per hour) to {} °C, or hold at {} °C, then air. It leaves less hardness than the sub-critical soak below but takes longer, and the slow cool through A1 is essential: cooling fast re-forms hard lamellar pearlite. Prove it on a furnace trial first.",
+                    fmt0(a1 + 10.0),
+                    fmt0(a1 + 25.0),
+                    fmt0(a1 - 60.0),
+                    fmt0(a1 - 20.0)
+                )
+            });
             base(
                 route,
                 true,
@@ -368,6 +481,7 @@ pub fn build(material: &MaterialInfo) -> SoftAnnealSpec {
         }
     };
 
+    spec.notes.insert(0, heading_requirement_note(material, route, uts));
     if let Some(sr) = softening {
         if sr < 0.75 && material.flow_stress_coeff_k >= material.post_forging_target_uts_mpa {
             spec.notes.push(format!(
