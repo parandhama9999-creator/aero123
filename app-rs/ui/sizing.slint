@@ -194,7 +194,7 @@ export global Sizing {
 }
 
 
-component Lines inherits VerticalLayout {
+export component Lines inherits VerticalLayout {
     in property <[Line]> lines;
     spacing: 3px;
     for l in root.lines: Text {
@@ -207,7 +207,7 @@ component Lines inherits VerticalLayout {
     }
 }
 
-component Badge inherits Rectangle {
+export component Badge inherits Rectangle {
     in property <string> text;
     in property <color> tint: Theme.accent2;
     border-radius: 4px;
@@ -238,7 +238,7 @@ component Triple inherits HorizontalLayout {
     }
 }
 
-component StatRow inherits HorizontalLayout { height: self.preferred-height;
+export component StatRow inherits HorizontalLayout { height: self.preferred-height;
     in property <[Stat3]> stats;
     in property <bool> boxed: true;
     spacing: 8px;
@@ -259,7 +259,7 @@ component StatRow inherits HorizontalLayout { height: self.preferred-height;
     }
 }
 
-component PokaYokePanel inherits Rectangle {
+export component PokaYokePanel inherits Rectangle {
     property <color> status: Sizing.py-level == 3 ? #E11D48 : Sizing.py-level == 2 ? #D97706 : Sizing.py-level == 1 ? #2563EB : #16A34A;
     border-radius: 12px;
     border-width: 1.5px;
@@ -409,6 +409,33 @@ component SelectorCard inherits Card {
         Dropdown { key: "sz.threadclass"; label: "9. Thread Class"; text: Sizing.thread-class-text; items: Sizing.thread-class-items; horizontal-stretch: 1; }
         Dropdown { key: "sz.coating"; label: "10. Coating"; text: Sizing.coating-text; items: Sizing.coating-items; horizontal-stretch: 1.2; }
         Field { label: "Batch Qty"; text <=> Sizing.batch; input-type: InputType.number; edited(t) => { Sizing.batch-edited(t); } horizontal-stretch: 0.9; }
+    }
+}
+
+export component HeaderChoiceBlock inherits VerticalLayout {
+    height: self.preferred-height;
+    spacing: 3px;
+    HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        Text { text: "HEADING MACHINE"; font-size: 10px; font-weight: 900; color: Theme.accent2; vertical-alignment: center; }
+        for o[i] in Sizing.header-options: Rectangle {
+            border-radius: 6px;
+            border-width: 1px;
+            border-color: Sizing.header-choice == i ? Theme.accent : Theme.border;
+            background: Sizing.header-choice == i ? Theme.accent : Theme.bg-elevated;
+            width: ho.preferred-width + 16px;
+            height: ho.preferred-height + 10px;
+            ho := Text { text: o; font-size: 10px; font-weight: 700; color: Sizing.header-choice == i ? Theme.bg-card : Theme.text-main; }
+            TouchArea { clicked => { Sizing.header-chosen(i); } }
+        }
+    }
+    if Sizing.header-note != "": Text {
+        text: Sizing.header-note;
+        font-size: 10px;
+        font-weight: Sizing.header-note-tone == 5 ? 700 : 400;
+        color: Sizing.header-note-tone == 5 ? Theme.red : Theme.text-muted;
+        wrap: word-wrap;
     }
 }
 

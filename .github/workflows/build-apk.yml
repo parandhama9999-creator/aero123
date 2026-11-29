@@ -160,7 +160,8 @@ jobs:
       - name: Build the app for Android
         working-directory: app-rs
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          # Skia (Slint's Android renderer) does not build its bindings with NDK 30 yet: use the runner's NDK 27
+          export ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
           export ANDROID_JAR="$(ls -d "$ANDROID_HOME"/platforms/android-*/ | sort -V | tail -1)android.jar"
           cargo install cargo-ndk --locked
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 26 -o ../android-rs/build/rustJniLibs build --release --locked --lib

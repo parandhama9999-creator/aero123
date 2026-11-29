@@ -28,6 +28,7 @@ pub struct App {
     result: RefCell<Option<Rc<FastenerCalculationResult>>>,
     pub sizing: RefCell<screens::sizing::Local>,
     pub tooling: RefCell<screens::tooling::Local>,
+    pub forging: RefCell<screens::forging::Local>,
     toast_timer: Timer,
     intro_timer: Timer,
 }
@@ -50,6 +51,7 @@ impl App {
             result: RefCell::new(None),
             sizing: RefCell::new(Default::default()),
             tooling: RefCell::new(Default::default()),
+            forging: RefCell::new(Default::default()),
             toast_timer: Timer::default(),
             intro_timer: Timer::default(),
         });
@@ -57,6 +59,7 @@ impl App {
         screens::sizing::wire(&app);
         screens::catalog::wire(&app);
         screens::tooling::wire(&app);
+        screens::forging::wire(&app);
         app.apply_settings();
         app.recalc();
         Ok(app)
@@ -297,6 +300,7 @@ impl App {
         if let Some(r) = self.result() {
             screens::sizing::refresh(self, &r);
             screens::tooling::refresh(self, &r);
+            screens::forging::refresh(self, &r);
         }
     }
 

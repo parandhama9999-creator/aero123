@@ -238,6 +238,18 @@ impl Canvas {
         let stroke = Stroke { width, dash: tiny_skia::StrokeDash::new(vec![dash, gap], 0.0), ..Stroke::default() };
         self.pixmap.stroke_path(path, &paint_of(color), &stroke, self.transform, self.clip.as_ref());
     }
+    /// Stroke with any dash pattern (on, off, on, off …).
+    pub fn stroke_path_pattern(&mut self, path: &Path, color: Rgba, width: f32, pattern: &[f32]) {
+        let stroke = Stroke { width, dash: tiny_skia::StrokeDash::new(pattern.to_vec(), 0.0), ..Stroke::default() };
+        self.pixmap.stroke_path(path, &paint_of(color), &stroke, self.transform, self.clip.as_ref());
+    }
+    /// The clip in force, to put back after a nested clip.
+    pub fn save_clip(&self) -> Option<Mask> {
+        self.clip.clone()
+    }
+    pub fn restore_clip(&mut self, m: Option<Mask>) {
+        self.clip = m;
+    }
     pub fn line(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, color: Rgba, width: f32) {
         let mut pb = PathBuilder::new();
         pb.move_to(x1, y1);
