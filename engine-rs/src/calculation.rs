@@ -13,6 +13,7 @@ use crate::soft_anneal::{self, SoftAnnealSpec};
 use crate::tensile::{hardness_conversion, mill_cert_check, temper_guide, MillCert, TensileRange, WireCheck};
 use crate::thread::{thread_rolling_blank, IsoThreadClass};
 use crate::tooling;
+use crate::steel;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
@@ -766,7 +767,6 @@ fn analyze_forging_and_crack_risks(extracted_radius: Option<f64>, material: &Mat
         risks.push(format!("✅ Safe Upset Ratio ({} ≤ 2.3): Stable metal flow without buckling risk.", f2(ld_ratio)));
     }
     let family = poka_yoke::material_family(material);
-    let name_lc = material.name.to_lowercase();
     if material.is_aero && family == MaterialFamily::CARBON_ALLOY_STEEL && !is_warm_headed(material, d) {
         risks.push(format!(
             "✈️ Aerospace alloy steel ({}): cold headable only from fully spheroidize-annealed wire; it work-hardens faster than commercial grades.",
@@ -779,13 +779,39 @@ fn analyze_forging_and_crack_risks(extracted_radius: Option<f64>, material: &Mat
             material.name
         ));
         recs.push("Re-anneal with the solution (mill) anneal and a RAPID cool (water for 718); a furnace cool leaves the wire hard. Do not soak the wire between about 600 and 1000 °C (ageing and δ range) except for the final age on the finished part. Take the hot-heading temperature window from your process qualification.".into());
+    } else if family == MaterialFamily::STAINLESS
+        && matches!(poka_yoke::stainless_type(material), Some(StainlessType::MARTENSITIC | StainlessType::PRECIPITATION_HARDENING))
+    {
+        // Route 4 and the PH solution-anneal card: Condition A / annealed wire is the headable state
+        risks.push(format!(
+            "{}PH / martensitic stainless ({}): high yield strength and fast work-hardening, even in Condition A / annealed wire.",
+            if material.is_aero { "✈️ " } else { "⚠️ " },
+            material.name
+        ));
+        recs.push("Head from Condition A (PH) or fully annealed wire, cold on a rigid header or warm (Route 4); age or quench & temper the formed part, not the wire.".into());
+    } else if material.is_aero && family == MaterialFamily::CARBON_ALLOY_STEEL && !steel::can_spheroidise(material) {
+        // Maraging: the solution-anneal cycle heads in the solution-annealed state and ages the finished part
+        risks.push(format!(
+            "✈️ Maraging steel ({}): soft nickel martensite (about 30 HRC) in the solution-annealed state; all the strength comes from the age.",
+            material.name
+        ));
+        recs.push("Head in the solution-annealed state and age only the finished part (see the maraging solution-anneal cycle).".into());
+    } else if material.is_aero && material.key.eq_ignore_ascii_case("TI_BETA_C") {
+        risks.push(format!("✈️ Beta titanium ({}): the solution-treated condition is the soft, cold-formable one.", material.name));
+        recs.push("Cold head from solution-treated wire; re-solution between blows if needed and age after forming. Use vacuum or argon for any heat above about 600 °C: air forms alpha-case, which cracks on heading.".into());
+    } else if material.is_aero && material.key.eq_ignore_ascii_case("VT16") {
+        risks.push(format!("✈️ VT-16 titanium ({}): headable cold or warm from annealed wire (Route 3).", material.name));
+        recs.push("Head cold or warm from annealed wire; solution treat and age after forming (Route 3). Use vacuum or argon for any heat above about 600 °C: air forms alpha-case, which cracks on heading.".into());
+    } else if material.is_aero && family == MaterialFamily::COPPER_ALLOY {
+        risks.push(format!("✈️ Precipitation-hardening copper ({}): soft only in the solution-treated (quenched) state.", material.name));
+        recs.push("Head in the solution-treated condition and age only the formed part. Beryllium copper dust and fume are a health hazard — handle per the supplier's safety data sheet.".into());
     } else if material.has_high_hardness && material.is_aero {
         risks.push(format!(
             "✈️ High-Strength Aerospace Alloy Warning ({}): Rapid work-hardening behavior. Room-temperature cold working will cause catastrophic micro-cracking.",
             material.name
         ));
         recs.push("Strictly enforce Controlled Warm Forging / Induction Heating (650°C–720°C) with Glass-MoS2 dual lubrication.".into());
-    } else if name_lc.contains("stainless") || name_lc.contains("ss204") || name_lc.contains("ss304") {
+    } else if family == MaterialFamily::STAINLESS && poka_yoke::stainless_type(material) == Some(StainlessType::AUSTENITIC) {
         risks.push("⚠️ Austenitic Stainless Steel Warning: High strain-hardening rate. Single-stage trap extrusion will cause internal tearing.".into());
         recs.push("Use multi-stage progressive extrusion with max 22-25% reduction per stage + Oxalate/MoS2 coating.".into());
     } else {

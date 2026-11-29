@@ -2,7 +2,12 @@ package com.aistudio.aerofast.trmst.ui.components
 
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import kotlin.math.roundToInt
@@ -37,10 +42,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,6 +70,8 @@ private val SteelMid = Color(0xFF9AA8BA)
 private val SteelLight = Color(0xFFEAF0F7)
 private val Molten = Color(0xFFFF7A1A)
 private val Spark = Color(0xFFFFD27A)
+private val NeonCore = Color(0xFFF2FEFF)
+private val NeonGlow = Color(0xFF00E5FF)
 
 private fun seg(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f)
 private fun ease(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)
@@ -92,8 +101,8 @@ fun ForgeIntro(onFinished: () -> Unit) {
     LaunchedEffect(Unit) {
         if (animationsOff) { finish(); return@LaunchedEffect }
         progress.animateTo(1f, tween(durationMillis = 3400, easing = LinearEasing))
-        // Long enough to read the name and the credit line
-        kotlinx.coroutines.delay(900)
+        // Long enough to read the name and to see the neon credit glow
+        kotlinx.coroutines.delay(1500)
         fadeOut.animateTo(0f, tween(380))
         finish()
     }
@@ -154,15 +163,10 @@ fun ForgeIntro(onFinished: () -> Unit) {
                     .alpha(creditIn)
                     .background(SteelDark)
             )
-            Text(
+            NeonCredit(
                 text = "by $AUTHOR",
-                color = Spark,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 1.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 10.dp).alpha(creditIn)
+                start = t >= 0.88f,
+                modifier = Modifier.padding(top = 12.dp)
             )
         }
         Text(
@@ -176,6 +180,81 @@ fun ForgeIntro(onFinished: () -> Unit) {
 }
 
 private const val AUTHOR = "Parandama Pathipati"
+
+/** A neon tube switching on: two short drop-outs while it strikes, then steady. [x] runs 0 → 1 as the letter lights. */
+private fun neonFlicker(x: Float): Float = when {
+    x <= 0f -> 0f
+    x < 0.18f -> 1f
+    x < 0.32f -> 0.15f
+    x < 0.50f -> 1f
+    x < 0.60f -> 0.3f
+    else -> 1f
+}
+
+private val NeonPink = Color(0xFFFF2BD6)
+
+/**
+ * The author credit as a neon sign: bold script letters that strike one after another from left to right, each
+ * flickering on like a tube, glowing from cyan to magenta along the name, then pulsing gently. Drawn as one piece of
+ * text (three stacked layers: wide halo, tight glow, bright core) so the joined script letters stay joined.
+ */
+@Composable
+private fun NeonCredit(text: String, start: Boolean, modifier: Modifier = Modifier) {
+    // The sign lights over its own 1.3 s so every letter's strike can be seen
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(start) { if (start) reveal.animateTo(1f, tween(1300, easing = LinearEasing)) }
+    val appear = reveal.value
+    val pulse by rememberInfiniteTransition(label = "neon").animateFloat(
+        initialValue = 0.7f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "neonPulse"
+    )
+    val density = LocalDensity.current
+    val wide = with(density) { 14.dp.toPx() }
+    val tight = with(density) { 5.dp.toPx() }
+    val core = with(density) { 1.5.dp.toPx() }
+    val n = text.length.coerceAtLeast(1)
+    // Each letter starts a little after the one before it and takes 40 % of the reveal to light fully
+    val lit = FloatArray(n) { i -> neonFlicker(seg(appear, 0.6f * i / n, 0.6f * i / n + 0.4f)) }
+    val tint = Array(n) { i -> lerpColor(NeonGlow, NeonPink, if (n > 1) i / (n - 1f) else 0f) }
+
+    fun layer(textAlpha: (Int) -> Float, color: (Int) -> Color, shadowAlpha: (Int) -> Float, shadowColor: (Int) -> Color, blur: Float) =
+        androidx.compose.ui.text.buildAnnotatedString {
+            text.forEachIndexed { i, ch ->
+                pushStyle(
+                    androidx.compose.ui.text.SpanStyle(
+                        color = color(i).copy(alpha = textAlpha(i)),
+                        shadow = Shadow(shadowColor(i).copy(alpha = shadowAlpha(i)), Offset.Zero, blur)
+                    )
+                )
+                append(ch)
+                pop()
+            }
+        }
+
+    val style = TextStyle(
+        fontSize = 24.sp,
+        fontWeight = FontWeight.Bold,
+        fontFamily = FontFamily.Cursive,
+        textAlign = TextAlign.Center
+    )
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        // Wide halo
+        Text(layer({ 0.35f * lit[it] * pulse }, { tint[it] }, { lit[it] * pulse }, { tint[it] }, wide), style = style, maxLines = 1)
+        // Tight glow
+        Text(layer({ 0.85f * lit[it] * pulse }, { tint[it] }, { lit[it] * pulse }, { tint[it] }, tight), style = style, maxLines = 1)
+        // Bright tube core
+        Text(layer({ lit[it] }, { NeonCore }, { 0.9f * lit[it] * pulse }, { Color.White }, core), style = style, maxLines = 1)
+    }
+}
+
+private fun lerpColor(a: Color, b: Color, f: Float) = Color(
+    red = a.red + (b.red - a.red) * f,
+    green = a.green + (b.green - a.green) * f,
+    blue = a.blue + (b.blue - a.blue) * f,
+    alpha = 1f
+)
 
 /** Height reserved under the dimension line for the title, tagline, standards and credit. */
 private val TEXT_BLOCK = 150.dp

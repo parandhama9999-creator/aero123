@@ -863,49 +863,9 @@ data class ShopFloorProcessRoute(
     val pokaYokeQualityGate: String
 )
 
+/** The shop-floor process routes, from the Rust engine. */
 object ShopFloorData {
-    val PROCESS_ROUTES = listOf(
-        ShopFloorProcessRoute(
-            routeNumber = 1,
-            categoryName = "Route 1: Medium-Carbon & Boron Alloy Steels",
-            applicableGrades = "EN24, EN24 ESR, AISI 4135, 4140, 4340, 8740, 30KhGSA, 16KhGSN, 35NCD16, 51B37, 10B21/15B25/10B35, 4130",
-            metallurgicalBehavior = "Moderate work-hardening; high formability in spheroidized annealed state (Z >= 50%).",
-            sequenceSteps = "1. Spheroidized Annealed Wire + Zn-Phosphate & Soap Lube -> 2. Cold/Warm Multi-Station Heading (Forward Extrude shank + Upset Head) -> 3. Thread Roll in Green/Soft State -> 4. Wash -> 5. Austenitize & Oil Quench + Temper -> 6. Plating + De-embrittlement Baking.",
-            pokaYokeQualityGate = "Bake at 190–220°C within 1–4 hrs post-plating if UTS >= 1000 MPa (>31 HRC) per ISO 4042 / ASTM F1940."
-        ),
-        ShopFloorProcessRoute(
-            routeNumber = 2,
-            categoryName = "Route 2: Austenitic Fe/Ni Superalloys",
-            applicableGrades = "A286 (AMS 5731), Inconel 718 (AMS 5662), 10Kh11N23T3MR (EP33)",
-            metallurgicalBehavior = "Severe rapid strain-hardening; high galling risk; micro-cracking if cold headed heavily at room temp.",
-            sequenceSteps = "1. Solution Annealed Wire + Oxalate / Glass-MoS2 Dual Lube -> 2. Controlled Warm Heading (Induction 650–720°C) with Carbide Dies -> 3. Solution Heat Treat (955–1100°C) -> 4. Precipitation Aging (e.g. 720°C 16h) -> 5. Post-Aging Thread Rolling -> 6. Nitric Passivation + FPI.",
-            pokaYokeQualityGate = "Roll threads AFTER aging for aerospace fatigue life (NASM/AMS). Strictly monitor warm heading temp."
-        ),
-        ShopFloorProcessRoute(
-            routeNumber = 3,
-            categoryName = "Route 3: Aerospace Titanium Alloys",
-            applicableGrades = "Ti-6Al-4V (Grade 5), VT-16 (GOST ВТ16), Titanium Grade 1",
-            metallurgicalBehavior = "Gr 5 requires warm forming due to HCP crystal structure & springback; VT-16 & Gr 1 allow cold heading.",
-            sequenceSteps = "1. Annealed Wire + Fluoride-Phosphate + MoS2 Lube -> 2. Warm Heading (650–700°C for Ti6Al4V; Cold/Warm for VT-16) -> 3. Solution Treat + Vacuum Age (STA) -> 4. Slow-Speed Thread Rolling with EP Oil -> 5. Chemical Pickling (remove alpha-case) + FPI.",
-            pokaYokeQualityGate = "Never exceed beta-transus or 750°C in open air to prevent brittle oxygen alpha-case layer."
-        ),
-        ShopFloorProcessRoute(
-            routeNumber = 4,
-            categoryName = "Route 4: Martensitic & PH Stainless Steels",
-            applicableGrades = "15-5PH (AMS 5659), 17-4PH (AMS 5643), 14Kh17N2, 20X13, 30X13",
-            metallurgicalBehavior = "High initial yield strength in Condition A (for PH grades); magnetic & heat-treatable via Q&T or Aging.",
-            sequenceSteps = "1. Condition A / Annealed Wire + Oxalate & Soap -> 2. Warm or Rigid Cold Heading -> 3. Thread Rolling prior to final aging/Q&T -> 4. Solution + Age (H900/H1025 for PH) or Oil Quench + Temper (for 14Kh17N2/20X13/30X13) -> 5. Passivation + Magnetic Particle / FPI.",
-            pokaYokeQualityGate = "Avoid tempering 14Kh17N2/20X13/30X13 in the 400–525°C embrittlement zone."
-        ),
-        ShopFloorProcessRoute(
-            routeNumber = 5,
-            categoryName = "Route 5: Austenitic Stainless & Solid-Solution Alloys",
-            applicableGrades = "SS 304, SS 316, 12Kh18N10T (AISI 321), Inconel 600",
-            metallurgicalBehavior = "Non-heat-treatable by quenching; strength is achieved strictly through cold-work strain hardening.",
-            sequenceSteps = "1. Solution Annealed Wire + Oxalate + Calcium Stearate Soap -> 2. High-Rigidity Cold Heading -> 3. Direct Cold Thread Rolling (work-hardens thread roots to A2/A4-70 or 80) -> 4. Wash & Nitric Passivation.",
-            pokaYokeQualityGate = "No quench & temper HT; Exempt from hydrogen baking under standard nitric passivation."
-        )
-    )
+    val PROCESS_ROUTES: List<ShopFloorProcessRoute> by lazy { NativeEngine.run("ShopFloorData.processRoutes") }
 }
 
 

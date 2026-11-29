@@ -50,6 +50,7 @@ fn call(method: &str, a: &Args) -> Result<Value, String> {
     match method {
         // ---------------- catalogue
         "FastenerCatalog.defaultMaterials" => ok(catalog::materials()),
+        "ShopFloorData.processRoutes" => ok(catalog::PROCESS_ROUTES),
         "Engine.registerMaterials" => {
             let list: Vec<MaterialInfo> = a.get(0)?;
             let mut reg = MATERIALS.lock().map_err(|e| e.to_string())?;

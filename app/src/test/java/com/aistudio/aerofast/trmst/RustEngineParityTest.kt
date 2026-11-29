@@ -136,4 +136,14 @@ class RustEngineParityTest {
         println("${cases.size} golden cases; differing fields: $diffs; first: $first")
         assertTrue("differences from the golden answers: $diffs\nfirst: $first", diffs.isEmpty())
     }
+
+    /** The process routes come from the engine; Route 2 follows the corrected superalloy cycles. */
+    @Test fun processRoutesComeFromTheEngine() {
+        val routes = ShopFloorData.PROCESS_ROUTES
+        org.junit.Assert.assertEquals(listOf(1, 2, 3, 4, 5), routes.map { it.routeNumber })
+        val r2 = routes[1]
+        assertTrue(r2.sequenceSteps, "650–720" !in r2.sequenceSteps && "955–1100" !in r2.sequenceSteps)
+        assertTrue(r2.sequenceSteps, "Inconel 718 1010°C 1 h" in r2.sequenceSteps && "A286 718°C 16 h" in r2.sequenceSteps)
+        assertTrue(r2.pokaYokeQualityGate, "600 and 1000°C" in r2.pokaYokeQualityGate)
+    }
 }
