@@ -1,0 +1,390 @@
+// Tab 6, 8D NPD Engine: input-driven 8D & PFMEA reports for the active part (kept for this session only).
+
+import { Theme, Icons } from "theme.slint";
+import { Card, Field, Button2 } from "widgets.slint";
+import { ScrollView, Slider, LineEdit } from "std-widgets.slint";
+
+export struct ReportV {
+    id: string,
+    title: string,
+    severity: string,
+    category: string,
+    summary: string,
+    step: string,
+    mode: string,
+    effect: string,
+    s: int, o: int, d: int,
+    rs: int, ro: int, rd: int,
+    rpn: int,
+    revised-rpn: int,
+    reduction: int,
+    action: string,
+    d1: string, d2: string, d3: string, d4: string,
+    whys: [string],
+    d5: string, d6: string, d7: string, d8: string,
+}
+
+export global EightD {
+    in property <string> part;
+    in-out property <bool> show-form;
+    in-out property <string> step: "Cold Heading / Thread Rolling";
+    in-out property <string> mode: "Head Cracking under Proof Torque";
+    in-out property <string> effect: "Fastener shear in assembly & customer rejection";
+    in-out property <string> cause: "Tool stress concentration & acid pickling hydrogen embrittlement";
+    in-out property <string> action: "3D CAD fillet optimization + Non-electrolytic coating + RFID conveyor bake timer interlock";
+    in-out property <float> sev: 9;
+    in-out property <float> occ: 6;
+    in-out property <float> det: 5;
+    in-out property <string> search;
+    in property <[ReportV]> reports;
+    in-out property <string> expanded;
+    callback gen-active();
+    callback save();
+    callback searched();
+    callback toggle(string);
+    callback share(string);
+    callback delete(string);
+    callback mic(int);
+}
+
+component Tag inherits Rectangle {
+    in property <string> text;
+    in property <color> fill;
+    in property <color> ink: white;
+    in property <length> size: 9px;
+    border-radius: 4px;
+    background: fill;
+    width: tt.preferred-width + 8px;
+    height: tt.preferred-height + 2px;
+    tt := Text { text: root.text; font-size: root.size; font-weight: 900; color: root.ink; }
+}
+
+component MicField inherits HorizontalLayout {
+    in property <string> label;
+    in-out property <string> text;
+    in property <int> target;
+    height: self.preferred-height;
+    spacing: 4px;
+    Field { label: root.label; text <=> root.text; input-type: InputType.text; horizontal-stretch: 1; }
+    Rectangle {
+        width: 32px;
+        horizontal-stretch: 0;
+        Image { y: parent.height - 30px; source: Icons.mic; colorize: Theme.accent; width: 18px; height: 18px; }
+        TouchArea { clicked => { EightD.mic(root.target); } }
+    }
+}
+
+component Rating inherits VerticalLayout {
+    in property <string> label;
+    in-out property <float> value;
+    height: self.preferred-height;
+    spacing: 0px;
+    Text { text: root.label + ": " + Math.round(root.value) + " / 10"; font-size: 10px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+    Slider {
+        minimum: 1;
+        maximum: 10;
+        step: 1;
+        value: root.value;
+        changed(v) => { root.value = Math.round(v); }
+    }
+}
+
+component StepBlock inherits VerticalLayout {
+    in property <string> num;
+    in property <string> title;
+    in property <string> content;
+    in property <color> badge;
+    height: self.preferred-height;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    spacing: 2px;
+    HorizontalLayout {
+        height: self.preferred-height;
+        spacing: 6px;
+        alignment: start;
+        Tag { text: root.num; fill: root.badge; y: 1px; }
+        Text { text: root.title; font-size: 10px; font-weight: 900; color: Theme.text-main; wrap: word-wrap; horizontal-stretch: 1; }
+    }
+    HorizontalLayout {
+        height: self.preferred-height;
+        padding-left: 24px;
+        Text { text: root.content; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+    }
+    @children
+}
+
+component Pfmea inherits Rectangle {
+    in property <ReportV> r;
+    border-radius: 8px;
+    background: Theme.bg-elevated;
+    border-width: 1px;
+    border-color: Theme.accent.with-alpha(0.5);
+    height: pl.preferred-height;
+    pl := VerticalLayout {
+        padding: 10px;
+        spacing: 2px;
+        HorizontalLayout {
+            height: self.preferred-height;
+            spacing: 6px;
+            Text { text: "📋 100% INPUT-DERIVED PFMEA MATRIX"; font-size: 10.5px; font-weight: 900; color: Theme.accent; wrap: word-wrap; horizontal-stretch: 1; }
+            Tag { text: "INITIAL RPN: " + root.r.rpn; fill: root.r.rpn >= 200 ? #D32F2F : #E65100; size: 8.5px; }
+        }
+        Rectangle { height: 4px; }
+        Text { text: "Process Step: " + root.r.step; font-size: 10px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+        Text { text: "Failure Mode: " + root.r.mode; font-size: 9.5px; color: Theme.text-muted; wrap: word-wrap; }
+        Text { text: "Failure Effect: " + root.r.effect; font-size: 9.5px; color: Theme.text-muted; wrap: word-wrap; }
+        Rectangle { height: 4px; }
+        HorizontalLayout {
+            height: self.preferred-height;
+            spacing: 8px;
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 6px;
+                background: Theme.bg-card;
+                border-width: 1px;
+                border-color: Theme.border;
+                height: il.preferred-height;
+                il := VerticalLayout {
+                    padding: 6px;
+                    Text { text: "INITIAL RISK"; font-size: 8.5px; font-weight: 900; color: #D32F2F; wrap: word-wrap; }
+                    Text { text: "Sev (S): " + root.r.s + " | Occ (O): " + root.r.o + " | Det (D): " + root.r.d; font-size: 9px; color: Theme.text-main; wrap: word-wrap; }
+                    Text { text: "RPN = " + root.r.rpn; font-size: 10px; font-weight: 900; color: #D32F2F; wrap: word-wrap; }
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 6px;
+                background: Theme.bg-card;
+                border-width: 1px;
+                border-color: #2E7D32;
+                height: rl.preferred-height;
+                rl := VerticalLayout {
+                    padding: 6px;
+                    Text { text: "REVISED POST-POKA-YOKE"; font-size: 8.5px; font-weight: 900; color: #2E7D32; wrap: word-wrap; }
+                    Text { text: "Sev (S'): " + root.r.rs + " | Occ (O'): " + root.r.ro + " | Det (D'): " + root.r.rd; font-size: 9px; color: Theme.text-main; wrap: word-wrap; }
+                    Text { text: "NEW RPN = " + root.r.revised-rpn + " (" + root.r.reduction + "% Lower)"; font-size: 10px; font-weight: 900; color: #2E7D32; wrap: word-wrap; }
+                }
+            }
+        }
+        Rectangle { height: 4px; }
+        Text { text: "Poka-Yoke Solution Action: " + root.r.action; font-size: 9.5px; font-weight: 700; color: Theme.accent2; wrap: word-wrap; }
+    }
+}
+
+component ReportCard inherits Rectangle {
+    in property <ReportV> r;
+    property <bool> open: EightD.expanded == r.id;
+    property <color> sev-color: r.severity == "CRITICAL" ? #D32F2F : r.severity == "MAJOR" ? #E65100 : r.severity == "MINOR" ? #F57C00 : Theme.accent;
+    background: Theme.bg-card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: open ? Theme.accent : Theme.border;
+    height: cl.preferred-height;
+    cl := VerticalLayout {
+        padding: 12px;
+        spacing: 0px;
+        HorizontalLayout {
+            height: self.preferred-height;
+            spacing: 4px;
+            Rectangle {
+                horizontal-stretch: 1;
+                height: hl.preferred-height;
+                hl := VerticalLayout {
+                    spacing: 2px;
+                    HorizontalLayout {
+                        height: self.preferred-height;
+                        spacing: 6px;
+                        alignment: start;
+                        Tag { text: root.r.severity; fill: root.sev-color.with-alpha(0.15); ink: root.sev-color; size: 8.5px; border-width: 1px; border-color: root.sev-color; }
+                        Text { text: root.r.id; font-size: 10px; font-weight: 700; color: Theme.accent2; vertical-alignment: center; }
+                        Text { text: root.r.category; font-size: 9.5px; color: Theme.text-muted; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    }
+                    Text { text: root.r.title; font-size: 12px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                }
+                TouchArea { clicked => { EightD.toggle(root.r.id); } }
+            }
+            Rectangle {
+                width: 32px;
+                Image { source: Icons.share; colorize: Theme.accent; width: 16px; height: 16px; }
+                TouchArea { clicked => { EightD.share(root.r.id); } }
+            }
+            Rectangle {
+                width: 32px;
+                Image { source: Icons.delete; colorize: #D32F2F; width: 16px; height: 16px; }
+                TouchArea { clicked => { EightD.delete(root.r.id); } }
+            }
+            Rectangle {
+                width: 22px;
+                Image { source: root.open ? Icons.expand-less : Icons.expand-more; colorize: Theme.text-muted; width: 20px; height: 20px; }
+                TouchArea { clicked => { EightD.toggle(root.r.id); } }
+            }
+        }
+        Text { text: root.r.summary; font-size: 10.5px; color: Theme.text-muted; wrap: word-wrap; }
+        if root.open: VerticalLayout {
+            height: self.preferred-height;
+            padding-top: 10px;
+            spacing: 0px;
+            Rectangle { height: 1px; background: Theme.border; }
+            Rectangle { height: 10px; }
+            Pfmea { r: root.r; }
+            Rectangle { height: 10px; }
+            StepBlock { num: "D1"; title: "CROSS-FUNCTIONAL TEAM CHAMPIONS"; content: root.r.d1; badge: Theme.accent; }
+            StepBlock { num: "D2"; title: "PROBLEM DESCRIPTION (5W2H)"; content: root.r.d2; badge: Theme.accent; }
+            StepBlock { num: "D3"; title: "IMMEDIATE CONTAINMENT ACTIONS (ICA)"; content: root.r.d3; badge: #E65100; }
+            StepBlock {
+                num: "D4";
+                title: "ROOT CAUSE ANALYSIS (FISHBONE & 5-WHY)";
+                content: root.r.d4;
+                badge: #D32F2F;
+                Rectangle {
+                    border-radius: 6px;
+                    background: Theme.bg-elevated;
+                    height: wl.preferred-height;
+                    wl := VerticalLayout {
+                        padding: 8px;
+                        spacing: 2px;
+                        Text { text: "5-WHY ROOT CAUSE CHAIN:"; font-size: 9.5px; font-weight: 900; color: Theme.accent; }
+                        for w in root.r.whys: Text { text: "• " + w; font-size: 9.5px; color: Theme.text-main; wrap: word-wrap; }
+                    }
+                }
+            }
+            StepBlock { num: "D5"; title: "PERMANENT CORRECTIVE ACTION (100% SOLUTION)"; content: root.r.d5; badge: #2E7D32; }
+            StepBlock { num: "D6"; title: "IMPLEMENTATION & CPK VALIDATION"; content: root.r.d6; badge: #1565C0; }
+            StepBlock { num: "D7"; title: "SYSTEMIC PREVENTION (POKA-YOKE & PFMEA)"; content: root.r.d7; badge: #6A1B9A; }
+            StepBlock { num: "D8"; title: "TEAM RECOGNITION & NPD CLOSURE"; content: root.r.d8; badge: Theme.accent2; }
+        }
+    }
+}
+
+export component EightDScreen inherits ScrollView {
+    property <int> rpn: Math.round(EightD.sev) * Math.round(EightD.occ) * Math.round(EightD.det);
+    content-width: self.visible-width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        width: root.visible-width;
+        height: self.preferred-height;
+        padding: 8px;
+        spacing: 8px;
+
+        // Active part header
+        Card {
+            pad: 12px;
+            HorizontalLayout {
+                height: self.preferred-height;
+                spacing: 10px;
+                Rectangle {
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 8px;
+                    background: Theme.accent;
+                    Image { source: Icons.engineering; colorize: white; width: 20px; height: 20px; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        height: self.preferred-height;
+                        spacing: 6px;
+                        Text { text: "100% INPUT-DRIVEN 8D & PFMEA ENGINE"; font-size: 12px; font-weight: 900; color: Theme.accent; wrap: word-wrap; horizontal-stretch: 1; }
+                        Tag { text: "NO GENERIC DATA"; fill: Theme.accent2; ink: black; size: 8px; y: 2px; }
+                    }
+                    Text { text: "Active Part: " + EightD.part; font-size: 10px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                }
+            }
+            HorizontalLayout {
+                height: self.preferred-height;
+                spacing: 8px;
+                Button2 { horizontal-stretch: 1; filled: true; icon: Icons.psychology; text: "⚡ Gen from Active Part Inputs"; font-size: 10.5px; clicked => { EightD.gen-active(); } }
+                Button2 {
+                    horizontal-stretch: 1;
+                    icon: EightD.show-form ? Icons.expand-less : Icons.add;
+                    text: EightD.show-form ? "Close Input Form" : "✍️ Custom Defect Form";
+                    font-size: 10.5px;
+                    clicked => { EightD.show-form = !EightD.show-form; }
+                }
+            }
+        }
+
+        // Custom input form
+        if EightD.show-form: Rectangle {
+            background: Theme.bg-elevated;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.accent;
+            height: fl.preferred-height;
+            fl := VerticalLayout {
+                padding: 12px;
+                spacing: 4px;
+                Text { text: "✍️ INPUT-DRIVEN 8D & PFMEA CREATOR"; font-size: 11px; font-weight: 900; color: Theme.accent; wrap: word-wrap; }
+                Text { text: "Enter your exact defect parameters, process step, severity ratings, and 5-Why steps to generate a 100% genuine report."; font-size: 9.5px; color: Theme.text-muted; wrap: word-wrap; }
+                Rectangle { height: 4px; }
+                MicField { label: "1. Process Step / Operation"; text <=> EightD.step; target: 0; }
+                MicField { label: "2. Failure Mode / Defect Description"; text <=> EightD.mode; target: 1; }
+                MicField { label: "3. Effect of Failure on Product / Assembly"; text <=> EightD.effect; target: 2; }
+                Rectangle { height: 2px; }
+                HorizontalLayout {
+                    height: self.preferred-height;
+                    spacing: 4px;
+                    Rating { label: "Severity (S)"; value <=> EightD.sev; horizontal-stretch: 1; }
+                    Rating { label: "Occurrence (O)"; value <=> EightD.occ; horizontal-stretch: 1; }
+                    Rating { label: "Detection (D)"; value <=> EightD.det; horizontal-stretch: 1; }
+                }
+                Rectangle {
+                    property <bool> high: root.rpn >= 200;
+                    border-radius: 6px;
+                    background: (high ? #D32F2F : #2E7D32).with-alpha(0.15);
+                    border-width: 1px;
+                    border-color: high ? #D32F2F : #2E7D32;
+                    height: rt.preferred-height + 8px;
+                    rt := Text {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: "INITIAL RISK PRIORITY NUMBER (RPN) = " + root.rpn + (Math.round(EightD.sev) >= 9 ? "  •  S ≥ 9 (safety/regulatory): action mandatory regardless of RPN" : "");
+                        font-size: 10px;
+                        font-weight: 900;
+                        color: parent.high || Math.round(EightD.sev) >= 9 ? #D32F2F : #2E7D32;
+                        wrap: word-wrap;
+                    }
+                }
+                Rectangle { height: 2px; }
+                MicField { label: "4. Potential Cause / Physical Mechanism"; text <=> EightD.cause; target: 3; }
+                MicField { label: "5. Corrective Action & Poka-Yoke Solution"; text <=> EightD.action; target: 4; }
+                Rectangle { height: 4px; }
+                Button2 { filled: true; text: "💾 SAVE INPUT-DRIVEN 8D & PFMEA REPORT"; font-size: 11px; clicked => { EightD.save(); } }
+            }
+        }
+
+        // Search
+        HorizontalLayout {
+            height: self.preferred-height;
+            spacing: 6px;
+            Image { source: Icons.search; colorize: Theme.text-muted; width: 16px; height: 16px; y: (parent.height - self.height) / 2; }
+            LineEdit {
+                horizontal-stretch: 1;
+                text <=> EightD.search;
+                placeholder-text: "Search your input reports by step, defect, part...";
+                font-size: 10.5px;
+                edited => { EightD.searched(); }
+            }
+        }
+
+        // Reports
+        if EightD.reports.length == 0: Rectangle {
+            background: Theme.bg-elevated;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.border;
+            height: el.preferred-height;
+            el := VerticalLayout {
+                padding: 24px;
+                spacing: 4px;
+                alignment: center;
+                HorizontalLayout { alignment: center; Image { source: Icons.check-circle; colorize: Theme.accent; width: 40px; height: 40px; } }
+                Rectangle { height: 4px; }
+                Text { text: "No Input-Driven 8D & PFMEA Reports Yet"; font-size: 13px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; horizontal-alignment: center; }
+                Text { text: "Click '⚡ Gen from Active Part Inputs' above or fill out '✍️ Custom Defect Form' to generate a 100% genuine, non-generic report tailored specifically to your input parameters."; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
+            }
+        }
+        for r in EightD.reports: ReportCard { r: r; }
+    }
+}
