@@ -1184,7 +1184,7 @@ pub fn wire(app: &std::rc::Rc<App>) {
                 d(r.blank_lower_limit),
                 d(r.pitch_dia_sweet)
             );
-            crate::platform::copy_text(&spec);
+            crate::platform::copy_text("Spec", &spec);
             app.toast("Copied Shop Spec to Clipboard!");
         }
     });

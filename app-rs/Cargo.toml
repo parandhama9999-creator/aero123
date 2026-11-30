@@ -26,6 +26,8 @@ miniz_oxide = "0.8"
 
 [target.'cfg(target_os = "android")'.dependencies]
 slint = { version = "=1.18.1", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "renderer-femtovg", "renderer-software"] }
+jni = "0.21"
+ndk-context = "0.1"
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
 slint = { version = "=1.18.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts"] }

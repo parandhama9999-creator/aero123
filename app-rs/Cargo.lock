@@ -29,7 +29,9 @@ name = "aerofast-app"
 version = "0.1.0"
 dependencies = [
  "aerofast-engine",
+ "jni 0.21.1",
  "miniz_oxide 0.8.9",
+ "ndk-context",
  "png 0.17.16",
  "serde",
  "serde_json",

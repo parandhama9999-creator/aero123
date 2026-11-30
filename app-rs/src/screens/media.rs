@@ -259,14 +259,33 @@ pub fn wire(app: &Rc<App>) {
         let Some(plan) = plan_of(&r) else { return };
         let m = app.ui.global::<Media>();
         let name: String = r.thread_label.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
-        let out = app.cache_dir().join(format!("AeroFast_{name}_heading.mp4"));
-        match crate::platform::encode_heading_mp4(plan, &anim_label(&r), &out) {
-            Ok(p) => {
-                m.set_anim_error("".into());
-                crate::platform::share_files(&[p], "video/mp4", &format!("AeroFast heading animation {}", r.thread_label));
-            }
-            Err(e) => m.set_anim_error(format!("Could not write the MP4 on this phone: {e}").into()),
-        }
+        let dir = app.cache_dir();
+        let _ = std::fs::create_dir_all(&dir);
+        let out = dir.join(format!("AeroFast_{name}_heading.mp4"));
+        m.set_anim_error("".into());
+        m.set_progress(0.0);
+        let thread = r.thread_label.clone();
+        let ui = app.ui.as_weak();
+        let ui2 = app.ui.as_weak();
+        crate::platform::encode_heading_mp4(
+            plan.clone(),
+            anim_label(&r),
+            out,
+            move |p| {
+                if let Some(ui) = ui.upgrade() {
+                    ui.global::<Media>().set_progress(p);
+                }
+            },
+            move |res| {
+                let Some(ui) = ui2.upgrade() else { return };
+                let m = ui.global::<Media>();
+                m.set_progress(-1.0);
+                match res {
+                    Ok(p) => crate::platform::share_files(&[p], "video/mp4", &format!("AeroFast heading animation {thread}")),
+                    Err(e) => m.set_anim_error(format!("Could not write the MP4 on this phone: {e}").into()),
+                }
+            },
+        );
     });
 }
 

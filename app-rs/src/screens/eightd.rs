@@ -453,9 +453,27 @@ pub fn wire(app: &Rc<App>) {
         show_list(&app);
         app.toast("Report deleted.");
     });
-    on!(on_mic, |app, _target: i32| {
-        // Voice dictation needs the Android speech activity, which this build does not have yet
-        app.toast("Speech recognition not available on this device.");
+    on!(on_mic, |app, target: i32| {
+        let weak = Rc::downgrade(&app);
+        let ok = crate::platform::speech("Dictate 8D / PFMEA detail...", move |text| {
+            let (Some(app), Some(t)) = (weak.upgrade(), text) else { return };
+            if t.trim().is_empty() {
+                return;
+            }
+            let e = app.ui.global::<EightD>();
+            let t: SharedString = t.into();
+            match target {
+                0 => e.set_step(t),
+                1 => e.set_mode(t),
+                2 => e.set_effect(t),
+                3 => e.set_cause(t),
+                _ => e.set_action(t),
+            }
+            app.toast("Voice dictated successfully!");
+        });
+        if !ok {
+            app.toast("Speech recognition not available on this device.");
+        }
     });
 }
 

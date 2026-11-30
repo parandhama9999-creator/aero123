@@ -7,6 +7,7 @@ pub mod intro;
 pub mod l10n;
 pub mod materials;
 pub mod migrate;
+pub mod platform;
 pub mod screens;
 pub mod state;
 
@@ -354,21 +355,6 @@ impl App {
     }
 }
 
-/// What only the phone can do (orientation, sharing, pickers); no-ops on the desktop.
-pub mod platform {
-    pub fn set_landscape(_on: bool) {}
-    pub fn copy_text(_text: &str) {}
-    pub fn share_text(_subject: &str, _text: &str) {}
-    pub fn share_files(_files: &[std::path::PathBuf], _mime: &str, _subject: &str) {}
-    /// Heading animation to MP4 (Android's hardware encoder; not on the desktop build).
-    pub fn encode_heading_mp4(
-        _plan: &aerofast_engine::heading::HeadingPlan,
-        _label: &str,
-        _out: &std::path::Path,
-    ) -> Result<std::path::PathBuf, String> {
-        Err("the video encoder is not available in this build".into())
-    }
-}
 
 /// For the screenshot tool: open a tab in a theme, with optional extra steps ("picker:<key>").
 pub fn screenshot_setup(app: &AppRc, tab: i32, theme: i32, extra: &[String]) {
@@ -433,5 +419,6 @@ pub fn run(data_dir: std::path::PathBuf) -> Result<(), slint::PlatformError> {
 fn android_main(android_app: slint::android::AndroidApp) {
     let dir = android_app.internal_data_path().unwrap_or_else(|| std::path::PathBuf::from("/data/local/tmp/aerofast"));
     slint::android::init(android_app).expect("Slint Android backend");
+    platform::init();
     run(dir).expect("AeroFast UI");
 }
