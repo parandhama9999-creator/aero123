@@ -1,5 +1,6 @@
 pub mod blueprint;
 pub mod catalog;
+pub mod copilot;
 pub mod eightd;
 pub mod forging;
 pub mod media;

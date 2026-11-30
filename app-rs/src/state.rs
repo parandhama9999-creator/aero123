@@ -121,6 +121,8 @@ pub struct AppState {
     pub quality: QualityPrefs,
     /// AI provider, addresses, models and keys (keys encrypted with the phone's Keystore)
     pub ai: crate::ai::AiPrefs,
+    /// The user's approved facts (JSON, encrypted with the phone's Keystore)
+    pub approved_facts: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -176,6 +178,7 @@ impl Default for AppState {
             preset_keys: Vec::new(),
             quality: QualityPrefs::default(),
             ai: Default::default(),
+            approved_facts: String::new(),
         }
     }
 }

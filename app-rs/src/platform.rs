@@ -101,6 +101,12 @@ mod imp {
     pub fn encode_mp4(_plan: &HeadingPlan, _label: &str, _out: &Path, _progress: &dyn Fn(f32)) -> Result<PathBuf, String> {
         Err("the video encoder is only in the Android app".into())
     }
+    pub fn pdf_page_count(_path: &Path) -> usize {
+        0
+    }
+    pub fn pdf_page_png(_path: &Path, _index: usize) -> Option<Vec<u8>> {
+        None
+    }
 }
 
 #[cfg(target_os = "android")]
@@ -244,6 +250,27 @@ mod imp {
         }
     }
 
+    pub fn pdf_page_count(path: &Path) -> usize {
+        with_activity(|env, a| {
+            let p = s(env, &path.to_string_lossy())?;
+            env.call_method(a, "pdfPageCount", "(Ljava/lang/String;)I", &[(&p).into()])?.i()
+        })
+        .unwrap_or(0)
+        .max(0) as usize
+    }
+    pub fn pdf_page_png(path: &Path, index: usize) -> Option<Vec<u8>> {
+        with_activity(|env, a| {
+            let p = s(env, &path.to_string_lossy())?;
+            let o = env.call_method(a, "pdfPagePng", "(Ljava/lang/String;I)[B", &[(&p).into(), JValue::Int(index as i32)])?.l()?;
+            if o.is_null() {
+                return Ok(None);
+            }
+            let arr = JByteArray::from(o);
+            Ok(Some(env.convert_byte_array(&arr)?))
+        })
+        .flatten()
+    }
+
     extern "system" fn on_result<'a>(mut env: JNIEnv<'a>, _c: JClass<'a>, request: jint, kind: jint, text: JString<'a>, mime: JString<'a>, data: JByteArray<'a>) {
         let get = |env: &mut JNIEnv, js: &JString| -> Option<String> {
             if js.is_null() {
@@ -281,7 +308,7 @@ mod imp {
 
 #[cfg(target_os = "android")]
 pub use imp::init;
-pub use imp::{copy_text, decrypt, encrypt, open_url, set_landscape, share_files, share_text};
+pub use imp::{copy_text, decrypt, encrypt, open_url, pdf_page_count, pdf_page_png, set_landscape, share_files, share_text};
 
 /// Voice dictation; the handler gets the text, or None if cancelled. Returns false when the phone has no recogniser.
 pub fn speech(prompt: &str, done: impl FnOnce(Option<String>) + 'static) -> bool {

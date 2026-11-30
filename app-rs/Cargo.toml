@@ -26,6 +26,7 @@ miniz_oxide = "0.8"
 ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
 base64 = "0.22"
 fancy-regex = "0.14"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 slint = { version = "=1.18.1", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "renderer-femtovg", "renderer-software"] }

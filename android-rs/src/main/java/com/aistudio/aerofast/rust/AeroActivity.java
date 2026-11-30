@@ -251,6 +251,40 @@ public class AeroActivity extends NativeActivity {
         }
     }
 
+    // --- PDF pages (Android's PdfRenderer) ---
+
+    /** Pages in the PDF at path, or 0 if it cannot be opened. */
+    public int pdfPageCount(String path) {
+        try (android.os.ParcelFileDescriptor pfd = android.os.ParcelFileDescriptor.open(new File(path), android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+             android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(pfd)) {
+            return r.getPageCount();
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** One page as PNG, about 1600 px on its long side (scale 1.5 – 3), on white; null on failure. */
+    public byte[] pdfPagePng(String path, int index) {
+        try (android.os.ParcelFileDescriptor pfd = android.os.ParcelFileDescriptor.open(new File(path), android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+             android.graphics.pdf.PdfRenderer r = new android.graphics.pdf.PdfRenderer(pfd)) {
+            int n = r.getPageCount();
+            if (n <= 0) return null;
+            try (android.graphics.pdf.PdfRenderer.Page page = r.openPage(Math.max(0, Math.min(index, n - 1)))) {
+                float scale = Math.max(1.5f, Math.min(3.0f, 1600f / Math.max(page.getWidth(), page.getHeight())));
+                int w = Math.max(1, (int) (page.getWidth() * scale)), h = Math.max(1, (int) (page.getHeight() * scale));
+                android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888);
+                new android.graphics.Canvas(bmp).drawColor(android.graphics.Color.WHITE);
+                page.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+                bmp.recycle();
+                return out.toByteArray();
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     // --- MP4 ---
 
     public Mp4Writer newMp4Writer(String path, int width, int height, int fps, int bitRate) throws java.io.IOException {

@@ -1,6 +1,7 @@
 //! AI providers (port of AiProviders.kt): which provider answers, its address, model and key, and the
 //! OpenAI-format client used for OpenRouter, DeepSeek and other compatible gateways.
 
+pub mod copilot;
 pub mod gemini;
 pub mod http;
 pub mod offline;

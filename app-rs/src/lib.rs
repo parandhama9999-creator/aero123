@@ -1,6 +1,7 @@
 //! AeroFast Pro: the whole Android app in Rust. Slint draws the screens; the calculation engine is `aerofast-engine`.
 
 pub mod ai;
+pub mod attach;
 pub mod draw;
 pub mod export;
 pub mod fmt;
@@ -35,6 +36,7 @@ pub struct App {
     pub quality: RefCell<screens::quality::Local>,
     pub eightd: RefCell<screens::eightd::Local>,
     pub media: RefCell<screens::media::Local>,
+    pub copilot: RefCell<screens::copilot::Local>,
     toast_timer: Timer,
     intro_timer: Timer,
 }
@@ -72,6 +74,7 @@ impl App {
             quality: RefCell::new(Default::default()),
             eightd: RefCell::new(Default::default()),
             media: RefCell::new(Default::default()),
+            copilot: RefCell::new(Default::default()),
             toast_timer: Timer::default(),
             intro_timer: Timer::default(),
         });
@@ -85,6 +88,7 @@ impl App {
         screens::eightd::wire(&app);
         screens::media::wire(&app);
         screens::settings::wire(&app);
+        screens::copilot::wire(&app);
         app.apply_settings();
         app.recalc();
         Ok(app)
@@ -341,6 +345,7 @@ impl App {
             screens::quality::refresh(self, &r);
             screens::eightd::refresh(self, &r);
             screens::media::refresh(self, &r);
+            screens::copilot::refresh(self, &r);
         }
     }
 

@@ -1,0 +1,315 @@
+// Tab 5, AI Co-Pilot: chat answered from the app's offline knowledge first, then the chosen AI.
+
+import { Theme, Icons } from "theme.slint";
+import { Toggle } from "widgets.slint";
+import { ScrollView, LineEdit, TextEdit, Spinner } from "std-widgets.slint";
+
+export struct ChatMsgV { id: string, is-user: bool, text: string, from-ai: bool, has-image: bool, image: image }
+export struct FactV { id: string, q: string, a: string, source: string }
+
+export global CoPilot {
+    in property <string> context-line;
+    in property <bool> has-drawing;
+    in property <[string]> suggestions;
+    in property <[ChatMsgV]> messages;
+    in property <bool> loading;
+    in-out property <string> input;
+    in property <string> placeholder;
+    in property <string> new-chat-label;
+    in property <string> attached-name;
+    in property <image> attached-thumb;
+    in property <int> scroll-to-end;
+    // Knowledge dialog
+    in-out property <bool> knowledge-open;
+    in-out property <bool> offline-only;
+    in property <[FactV]> facts;
+    in-out property <string> fact-q;
+    in-out property <string> fact-a;
+    in-out property <string> fact-src;
+    callback send(string);
+    callback new-chat();
+    callback refresh();
+    callback export-json();
+    callback open-scanner();
+    callback mic();
+    callback camera();
+    callback attach();
+    callback clear-attachment();
+    callback save-fact(string);
+    callback open-knowledge();
+    callback offline-toggled(bool);
+    callback add-fact();
+    callback delete-fact(string);
+}
+
+component IconPill inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <bool> filled;
+    in property <color> stroke: Theme.border;
+    callback clicked;
+    border-radius: 8px;
+    background: filled ? Theme.accent : Theme.bg-elevated;
+    border-width: filled ? 0px : 1px;
+    border-color: stroke;
+    width: pl.preferred-width;
+    height: 28px;
+    pl := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 3px;
+        alignment: center;
+        if root.icon.width > 0: Image { source: root.icon; colorize: root.filled ? white : Theme.accent; width: 13px; height: 13px; y: (parent.height - self.height) / 2; }
+        if root.text != "": Text { text: root.text; font-size: 10.5px; font-weight: 800; color: root.filled ? white : Theme.text-main; vertical-alignment: center; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component Bubble inherits HorizontalLayout {
+    in property <ChatMsgV> m;
+    height: self.preferred-height;
+    alignment: m.is-user ? end : start;
+    Rectangle {
+        width: parent.width * 0.88;
+        background: root.m.is-user ? Theme.accent : Theme.bg-elevated;
+        border-width: root.m.is-user ? 0px : 1px;
+        border-color: Theme.border;
+        border-top-left-radius: 12px;
+        border-top-right-radius: 12px;
+        border-bottom-left-radius: root.m.is-user ? 12px : 2px;
+        border-bottom-right-radius: root.m.is-user ? 2px : 12px;
+        height: bl.preferred-height;
+        bl := VerticalLayout {
+            padding: 10px;
+            spacing: 4px;
+            Text { text: root.m.is-user ? "You" : "Co-Pilot"; font-size: 10px; font-weight: 900; color: root.m.is-user ? #ffffffcc : Theme.accent; }
+            if root.m.has-image: Rectangle {
+                height: 130px;
+                border-radius: 8px;
+                clip: true;
+                Image { source: root.m.image; width: parent.width; height: parent.height; image-fit: cover; }
+            }
+            Text { text: root.m.text; font-size: 13px; color: root.m.is-user ? white : Theme.text-main; wrap: word-wrap; font-family: "Roboto"; }
+            if root.m.from-ai: Text { text: "AI answer — not verified by the app. Check it, then 💾 save it as an approved fact with its source."; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+            if root.m.from-ai: Text {
+                text: "💾 Save as approved fact";
+                font-size: 11px;
+                font-weight: 700;
+                color: Theme.accent;
+                TouchArea { clicked => { CoPilot.save-fact(root.m.id); } }
+            }
+        }
+    }
+}
+
+component KnowledgeDialog inherits Rectangle {
+    visible: CoPilot.knowledge-open;
+    background: #00000099;
+    TouchArea { clicked => { CoPilot.knowledge-open = false; } }
+    Rectangle {
+        x: 16px;
+        width: parent.width - 32px;
+        y: max(16px, (parent.height - self.height) / 2);
+        height: min(parent.height - 32px, kl.preferred-height);
+        background: Theme.bg-card;
+        border-radius: 16px;
+        border-width: 1px;
+        border-color: Theme.border;
+        TouchArea { }
+        ScrollView {
+            content-width: self.visible-width;
+            content-height: kl.preferred-height;
+            kl := VerticalLayout {
+                width: parent.visible-width;
+                height: self.preferred-height;
+                padding: 16px;
+                spacing: 8px;
+                HorizontalLayout {
+                    height: self.preferred-height;
+                    Text { text: "📚 OFFLINE KNOWLEDGE"; font-size: 13px; font-weight: 900; color: Theme.text-main; horizontal-stretch: 1; vertical-alignment: center; }
+                    Image { source: Icons.close; colorize: Theme.text-muted; width: 24px; height: 24px; TouchArea { clicked => { CoPilot.knowledge-open = false; } } }
+                }
+                Text { text: "Answers come only from the app's calculations, its data tables, its poka-yoke rules and the facts you approve below — each answer names its source. Anything else gets “not in the offline knowledge base”, never a guess."; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
+                HorizontalLayout {
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        Text { text: "Offline only"; font-size: 12px; font-weight: 700; color: Theme.text-main; }
+                        Text { text: "Never send a question, drawing or command to the internet (AI providers off)."; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                    }
+                    Toggle { text: ""; checked <=> CoPilot.offline-only; toggled(v) => { CoPilot.offline-toggled(v); } }
+                }
+                Text { text: "APPROVED FACTS (" + CoPilot.facts.length + ")"; font-size: 11px; font-weight: 900; color: Theme.accent2; }
+                if CoPilot.facts.length == 0: Text { text: "None yet. Add facts you have checked (customer specs, your standards, shop rules); the app answers them word for word."; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                for f in CoPilot.facts: Rectangle {
+                    background: Theme.bg-elevated;
+                    border-radius: 8px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    height: fl.preferred-height;
+                    fl := HorizontalLayout {
+                        padding: 8px;
+                        spacing: 4px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text { text: "Q: " + f.q; font-size: 11px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                            Text { text: "A: " + f.a; font-size: 11px; color: Theme.text-main; wrap: word-wrap; }
+                            Text { text: "Source: " + f.source; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                        }
+                        Rectangle {
+                            width: 32px;
+                            Image { source: Icons.delete; colorize: Theme.text-muted; width: 20px; height: 20px; }
+                            TouchArea { clicked => { CoPilot.delete-fact(f.id); } }
+                        }
+                    }
+                }
+                Text { text: "ADD A FACT"; font-size: 11px; font-weight: 900; color: Theme.accent2; }
+                Text { text: "Question / key words (e.g. M10 bolt tightening torque)"; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                TextEdit { text <=> CoPilot.fact-q; font-size: 12px; height: 60px; wrap: word-wrap; }
+                Text { text: "Answer (exactly as approved)"; font-size: 10px; color: Theme.text-muted; }
+                TextEdit { text <=> CoPilot.fact-a; font-size: 12px; height: 90px; wrap: word-wrap; }
+                Text { text: "Source (document, clause, revision) — required"; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                LineEdit { text <=> CoPilot.fact-src; input-type: InputType.text; font-size: 12px; }
+                Rectangle {
+                    property <bool> ok: CoPilot.fact-q != "" && CoPilot.fact-a != "" && CoPilot.fact-src != "";
+                    height: 38px;
+                    border-radius: 8px;
+                    background: Theme.accent;
+                    opacity: ok ? 1 : 0.4;
+                    Text { text: "Add approved fact"; font-size: 11px; font-weight: 700; color: white; }
+                    TouchArea { enabled: parent.ok; clicked => { CoPilot.add-fact(); } }
+                }
+            }
+        }
+    }
+}
+
+export component CoPilotScreen inherits Rectangle {
+    background: Theme.bg-main;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+        // Header
+        HorizontalLayout {
+            height: self.preferred-height;
+            spacing: 6px;
+            Image { source: Icons.psychology; colorize: Theme.accent; width: 22px; height: 22px; y: 4px; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Text { text: "AERO METALLURGY CO-PILOT"; font-size: 11.5px; font-weight: 900; color: Theme.text-main; overflow: elide; }
+                Text {
+                    text: CoPilot.context-line;
+                    font-size: 9.5px;
+                    font-weight: 700;
+                    color: Theme.accent2;
+                    overflow: elide;
+                    TouchArea { enabled: !CoPilot.has-drawing; clicked => { CoPilot.open-scanner(); } }
+                }
+            }
+        }
+        HorizontalLayout {
+            height: self.preferred-height;
+            spacing: 6px;
+            alignment: end;
+            IconPill { text: "📚"; stroke: Theme.accent2; clicked => { CoPilot.open-knowledge(); } }
+            IconPill { text: CoPilot.new-chat-label; filled: true; clicked => { CoPilot.new-chat(); } }
+            IconPill { icon: Icons.refresh; clicked => { CoPilot.refresh(); } }
+            IconPill { icon: Icons.download; text: "CAD JSON"; clicked => { CoPilot.export-json(); } }
+        }
+        // Suggestions
+        ScrollView {
+            height: 36px;
+            vertical-stretch: 0;
+            content-width: max(self.visible-width, sr.preferred-width);
+            content-height: self.visible-height;
+            sr := HorizontalLayout {
+                height: 28px;
+                spacing: 6px;
+                for s in CoPilot.suggestions: Rectangle {
+                    border-radius: 14px;
+                    background: Theme.bg-elevated;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    width: st.preferred-width + 20px;
+                    height: 28px;
+                    st := Text { text: s; font-size: 10px; font-weight: 600; color: Theme.accent; }
+                    TouchArea { clicked => { CoPilot.send(s); } }
+                }
+            }
+        }
+        // Messages
+        list := ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: ml.preferred-height;
+            property <int> seen: CoPilot.scroll-to-end;
+            changed seen => { self.content-y = min(0px, self.visible-height - ml.preferred-height); }
+            ml := VerticalLayout {
+                width: parent.visible-width;
+                height: self.preferred-height;
+                spacing: 8px;
+                for m in CoPilot.messages: Bubble { m: m; }
+                if CoPilot.loading: HorizontalLayout {
+                    height: 24px;
+                    spacing: 8px;
+                    alignment: start;
+                    Spinner { indeterminate: true; width: 16px; height: 16px; y: 4px; }
+                    Text { text: "AeroFast Co-Pilot thinking..."; font-size: 11px; color: Theme.text-muted; vertical-alignment: center; }
+                }
+            }
+        }
+        // Attachment
+        if CoPilot.attached-name != "": Rectangle {
+            background: Theme.accent2.with-alpha(0.15);
+            border-radius: 8px;
+            height: 36px;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 6px;
+                Image { source: CoPilot.attached-thumb; width: 24px; height: 24px; image-fit: cover; y: 6px; }
+                Text { text: CoPilot.attached-name; font-size: 11px; font-weight: 700; color: Theme.accent2; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                Rectangle {
+                    width: 24px;
+                    Image { source: Icons.close; colorize: Theme.red; width: 16px; height: 16px; }
+                    TouchArea { clicked => { CoPilot.clear-attachment(); } }
+                }
+            }
+        }
+        // Input row
+        Rectangle {
+            background: Theme.bg-card;
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.border;
+            height: ir.preferred-height;
+            ir := HorizontalLayout {
+                padding: 4px;
+                spacing: 2px;
+                for b[i] in [Icons.mic, Icons.camera, Icons.attach-file]: Rectangle {
+                    width: 34px;
+                    Image { source: b; colorize: i == 0 ? Theme.red : i == 1 ? Theme.accent2 : Theme.accent; width: 18px; height: 18px; }
+                    TouchArea { clicked => { if (i == 0) { CoPilot.mic(); } else if (i == 1) { CoPilot.camera(); } else { CoPilot.attach(); } } }
+                }
+                LineEdit {
+                    horizontal-stretch: 1;
+                    text <=> CoPilot.input;
+                    placeholder-text: CoPilot.placeholder;
+                    font-size: 12px;
+                    accepted(t) => { if (!CoPilot.loading && (t != "" || CoPilot.attached-name != "")) { CoPilot.send(t); } }
+                }
+                Rectangle {
+                    property <bool> can: !CoPilot.loading && (CoPilot.input != "" || CoPilot.attached-name != "");
+                    width: 38px;
+                    border-radius: 19px;
+                    background: can ? Theme.accent : Theme.accent.with-alpha(0.4);
+                    Image { source: Icons.send; colorize: white; width: 16px; height: 16px; }
+                    TouchArea { enabled: parent.can; clicked => { CoPilot.send(CoPilot.input); } }
+                }
+            }
+        }
+    }
+    KnowledgeDialog { width: parent.width; height: parent.height; }
+}
