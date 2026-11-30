@@ -1,0 +1,489 @@
+// Building blocks shared by the screens: cards, rows, chips, dropdowns, inputs, buttons and banners.
+
+import { Theme, Icons } from "theme.slint";
+import { LineEdit, ScrollView, ListView } from "std-widgets.slint";
+
+// A label / value pair; tone: 0 normal, 1 accent, 2 accent2, 3 good, 4 warning, 5 bad, 6 muted
+export struct Kv { k: string, v: string, tone: int }
+// One entry of a picker list: its index in the full list and its text
+export struct PickItem { index: int, text: string }
+
+export component Card inherits Rectangle {
+    in property <length> pad: 14px;
+    in property <color> stroke: Theme.border;
+    background: Theme.bg-card;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: stroke;
+    height: card-lay.preferred-height;
+    card-lay := VerticalLayout {
+        padding: root.pad;
+        spacing: 8px;
+        @children
+    }
+}
+
+// Inner box on a card (elevated background)
+export component Panel inherits Rectangle {
+    in property <color> stroke: Theme.border;
+    in property <color> fill: Theme.bg-elevated;
+    in property <length> pad: 10px;
+    background: fill;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: stroke;
+    height: panel-lay.preferred-height;
+    panel-lay := VerticalLayout {
+        padding: root.pad;
+        spacing: 4px;
+        @children
+    }
+}
+
+export component CardTitle inherits HorizontalLayout { height: self.preferred-height;
+    in property <image> icon;
+    in property <string> text;
+    in property <color> color: Theme.text-main;
+    in property <color> icon-color: Theme.accent;
+    in property <length> size: 12px;
+    spacing: 6px;
+    alignment: start;
+    if root.icon.width > 0: Image {
+        source: root.icon;
+        colorize: root.icon-color;
+        width: 18px;
+        height: 18px;
+        y: (parent.height - self.height) / 2;
+    }
+    Text {
+        text: root.text;
+        font-size: root.size;
+        font-weight: 900;
+        color: root.color;
+        vertical-alignment: center;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+    }
+}
+
+export component SectionLabel inherits Text {
+    font-size: 11px;
+    font-weight: 900;
+    color: Theme.accent2;
+    wrap: word-wrap;
+}
+
+export component Muted inherits Text {
+    font-size: 10px;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+export component Body inherits Text {
+    font-size: 11px;
+    color: Theme.text-main;
+    wrap: word-wrap;
+}
+
+// Monospaced result line, as the shop sheets print them
+export component Mono inherits Text {
+    font-size: 12px;
+    font-weight: 700;
+    font-family: Theme.mono;
+    color: Theme.text-main;
+    wrap: word-wrap;
+}
+
+export component KvRow inherits HorizontalLayout {
+    // Used in repeaters: take the preferred height, or wrapped text is measured as one line
+    height: self.preferred-height;
+    in property <string> k;
+    in property <string> v;
+    in property <int> tone;
+    in property <length> label-width: 0;
+    spacing: 8px;
+    Text {
+        text: root.k;
+        font-size: 11px;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+        width: root.label-width > 0 ? root.label-width : self.preferred-width;
+        horizontal-stretch: root.label-width > 0 ? 0 : 1;
+        vertical-alignment: top;
+    }
+    Text {
+        text: root.v;
+        font-size: 11px;
+        font-weight: 700;
+        color: Theme.tone(root.tone);
+        wrap: word-wrap;
+        horizontal-alignment: root.label-width > 0 ? left : right;
+        horizontal-stretch: 1;
+        vertical-alignment: top;
+    }
+}
+
+export component KvList inherits VerticalLayout {
+    in property <[Kv]> rows;
+    in property <length> label-width: 0;
+    spacing: 4px;
+    for r in root.rows: KvRow {
+        k: r.k;
+        v: r.v;
+        tone: r.tone;
+        label-width: root.label-width;
+    }
+}
+
+// Small stat box: caption over a big value
+export component Stat inherits Rectangle {
+    in property <string> caption;
+    in property <string> value;
+    in property <string> sub;
+    in property <color> value-color: Theme.text-main;
+    in property <color> caption-color: Theme.text-muted;
+    background: Theme.bg-elevated;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.border;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        padding: 8px;
+        spacing: 2px;
+        alignment: center;
+        Text { text: root.caption; font-size: 9px; font-weight: 700; color: root.caption-color; horizontal-alignment: center; wrap: word-wrap; }
+        Text { text: root.value; font-size: 14px; font-weight: 900; font-family: Theme.mono; color: root.value-color; horizontal-alignment: center; wrap: word-wrap; }
+        if root.sub != "": Text { text: root.sub; font-size: 9px; color: Theme.text-muted; horizontal-alignment: center; wrap: word-wrap; }
+    }
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    in property <color> on-color: Theme.accent;
+    callback clicked;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: selected ? on-color : Theme.border;
+    background: selected ? on-color.with-alpha(0.18) : Theme.bg-elevated;
+    min-height: 26px;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        Text {
+            text: root.text;
+            font-size: 10px;
+            font-weight: root.selected ? 900 : 700;
+            color: root.selected ? root.on-color : Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// A labelled row of chips that scrolls sideways
+export component ChipRow inherits VerticalLayout {
+    in property <string> label;
+    in property <[string]> options;
+    in property <[bool]> on;
+    callback chosen(int);
+    spacing: 2px;
+    if root.label != "": Text { text: root.label; font-size: 9px; font-weight: 700; color: Theme.text-muted; }
+    Flickable {
+        min-height: 28px;
+        max-height: 28px;
+        vertical-stretch: 0;
+        content-width: max(self.width, row.preferred-width);
+        interactive: true;
+        row := HorizontalLayout {
+            spacing: 4px;
+            alignment: start;
+            for o[i] in root.options: Chip {
+                text: o;
+                selected: root.on[i];
+                clicked => { root.chosen(i); }
+            }
+        }
+    }
+}
+
+// Shared picker sheet: a dropdown hands its list here, the sheet lists it with a search box and reports the pick.
+export global Picker {
+    in-out property <bool> open;
+    in-out property <string> key;
+    in-out property <string> title;
+    in-out property <string> selected;
+    in-out property <[string]> items;
+    // The list as shown (filtered by the search text), set by the app
+    in-out property <[PickItem]> shown;
+    in-out property <string> query;
+    callback search(string);
+    callback choose(string, int);
+    public function show(key: string, title: string, selected: string, items: [string]) {
+        self.key = key;
+        self.title = title;
+        self.selected = selected;
+        self.items = items;
+        self.query = "";
+        self.search("");
+        self.open = true;
+    }
+}
+
+export component Dropdown inherits VerticalLayout {
+    preferred-width: 100px;
+    min-width: 48px;
+    in property <string> key;
+    in property <string> label;
+    in property <string> text;
+    in property <[string]> items;
+    in property <bool> enabled: true;
+    spacing: 2px;
+    if root.label != "": Text { text: root.label; font-size: 10px; font-weight: 700; color: Theme.text-muted; overflow: elide; }
+    Rectangle {
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: Theme.bg-elevated;
+        min-height: 38px;
+        opacity: root.enabled ? 1 : 0.6;
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 4px;
+            spacing: 2px;
+            Text {
+                text: root.text;
+                font-size: 11px;
+                font-weight: 700;
+                color: Theme.text-main;
+                overflow: elide;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Image {
+                source: Icons.arrow-drop-down;
+                colorize: Theme.text-muted;
+                width: 22px;
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+            }
+        }
+        TouchArea {
+            enabled: root.enabled;
+            clicked => { Picker.show(root.key, root.label, root.text, root.items); }
+        }
+    }
+}
+
+export component Field inherits VerticalLayout {
+    preferred-width: 100px;
+    min-width: 48px;
+    in property <string> label;
+    in property <string> placeholder;
+    in-out property <string> text;
+    in property <InputType> input-type: InputType.decimal;
+    callback edited(string);
+    spacing: 2px;
+    if root.label != "": Text { text: root.label; font-size: 10px; font-weight: 700; color: Theme.text-muted; overflow: elide; }
+    LineEdit {
+        text <=> root.text;
+        placeholder-text: root.placeholder;
+        input-type: root.input-type;
+        font-size: 12px;
+        edited(t) => { root.edited(t); }
+    }
+}
+
+export component Button2 inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> tint: Theme.accent;
+    in property <bool> filled;
+    in property <bool> enabled: true;
+    in property <length> font-size: 10px;
+    callback clicked;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: filled ? tint : tint.with-alpha(0.6);
+    background: filled ? tint : touch.pressed ? tint.with-alpha(0.15) : Theme.bg-elevated;
+    opacity: enabled ? 1 : 0.5;
+    min-height: 32px;
+    HorizontalLayout { height: self.preferred-height;
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 4px;
+        alignment: center;
+        if root.icon.width > 0: Image {
+            source: root.icon;
+            colorize: root.filled ? white : root.tint;
+            width: 14px;
+            height: 14px;
+            y: (parent.height - self.height) / 2;
+        }
+        Text {
+            text: root.text;
+            font-size: root.font-size;
+            font-weight: 700;
+            color: root.filled ? white : root.tint;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component Toggle inherits HorizontalLayout { height: self.preferred-height;
+    in property <string> text;
+    in-out property <bool> checked;
+    callback toggled(bool);
+    spacing: 8px;
+    Rectangle {
+        width: 20px;
+        height: 20px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 4px;
+        border-width: 2px;
+        border-color: root.checked ? Theme.accent : Theme.text-muted;
+        background: root.checked ? Theme.accent : transparent;
+        if root.checked: Image { source: Icons.check; colorize: white; width: 16px; height: 16px; }
+    }
+    Text { text: root.text; font-size: 11px; color: Theme.text-main; wrap: word-wrap; vertical-alignment: center; horizontal-stretch: 1; }
+    TouchArea {
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+    }
+}
+
+// Coloured message box; tone as in Kv
+export component Banner inherits Rectangle {
+    in property <string> title;
+    in property <string> text;
+    in property <int> tone: 1;
+    in property <image> icon;
+    background: Theme.tone(tone).with-alpha(0.10);
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: Theme.tone(tone).with-alpha(0.5);
+    HorizontalLayout { height: self.preferred-height;
+        padding: 8px;
+        spacing: 6px;
+        if root.icon.width > 0: Image { source: root.icon; colorize: Theme.tone(root.tone); width: 16px; height: 16px; }
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            if root.title != "": Text { text: root.title; font-size: 11px; font-weight: 900; color: Theme.tone(root.tone); wrap: word-wrap; }
+            if root.text != "": Text { text: root.text; font-size: 10px; color: Theme.text-main; wrap: word-wrap; }
+        }
+    }
+}
+
+export component Bullet inherits HorizontalLayout {
+    height: self.preferred-height;
+    in property <string> text;
+    in property <color> color: Theme.text-main;
+    in property <string> mark: "•";
+    spacing: 4px;
+    Text { text: root.mark; font-size: 11px; color: Theme.accent; vertical-alignment: top; }
+    Text { text: root.text; font-size: 11px; color: root.color; wrap: word-wrap; horizontal-stretch: 1; }
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+// The picker sheet itself, placed once over the whole window
+export component PickerSheet inherits Rectangle {
+    visible: Picker.open;
+    background: #00000088;
+    TouchArea { clicked => { Picker.open = false; } }
+    Rectangle {
+        x: 16px;
+        width: parent.width - 32px;
+        y: 60px;
+        height: min(parent.height - 120px, 64px + 40px * min(Picker.shown.length, 12) + (Picker.items.length > 3 ? 64px : 0px));
+        background: Theme.bg-card;
+        border-radius: 12px;
+        border-width: 1px;
+        border-color: Theme.border;
+        drop-shadow-blur: 12px;
+        drop-shadow-color: #00000060;
+        TouchArea { }
+        VerticalLayout {
+            padding: 8px;
+            spacing: 6px;
+            HorizontalLayout {
+                Text { text: Picker.title; font-size: 12px; font-weight: 900; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                Image {
+                    source: Icons.close;
+                    colorize: Theme.text-muted;
+                    width: 24px;
+                    height: 24px;
+                    TouchArea { clicked => { Picker.open = false; } }
+                }
+            }
+            if Picker.items.length > 3: LineEdit {
+                placeholder-text: "Search catalog...";
+                text <=> Picker.query;
+                edited(t) => { Picker.search(t); }
+            }
+            if Picker.shown.length == 0: Text { text: "No matching items found"; font-size: 11px; color: Theme.text-muted; }
+            ListView {
+                vertical-stretch: 1;
+                for it in Picker.shown: Rectangle {
+                    height: 40px;
+                    background: ta.pressed ? Theme.accent.with-alpha(0.12) : transparent;
+                    Text {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        text: it.text;
+                        font-size: 12px;
+                        font-weight: it.text == Picker.selected ? 900 : 400;
+                        color: it.text == Picker.selected ? Theme.accent : Theme.text-main;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    ta := TouchArea {
+                        clicked => {
+                            Picker.open = false;
+                            Picker.choose(Picker.key, it.index);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Pop-up message at the bottom of the screen
+export global Toast {
+    in-out property <string> text;
+    in-out property <bool> visible;
+}
+
+export component ToastView inherits Rectangle {
+    visible: Toast.visible;
+    height: t.preferred-height + 20px;
+    background: #323232EE;
+    border-radius: 18px;
+    t := Text {
+        x: 14px;
+        width: parent.width - 28px;
+        text: Toast.text;
+        color: white;
+        font-size: 12px;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

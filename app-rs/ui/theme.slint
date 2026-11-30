@@ -1,0 +1,105 @@
+// Colours, fonts and icons shared by every screen. The five themes and fifteen fonts are the app's own.
+
+import "fonts/roboto_mono.ttf";
+import "fonts/inter.ttf";
+import "fonts/montserrat.ttf";
+import "fonts/oswald.ttf";
+import "fonts/playfair_display.ttf";
+import "fonts/open_sans.ttf";
+import "fonts/poppins.ttf";
+import "fonts/lato.ttf";
+import "fonts/fira_code.ttf";
+import "fonts/cinzel.ttf";
+import "fonts/space_mono.ttf";
+import "fonts/roboto.ttf";
+
+export enum ThemeMode { industrial-light, blueprint-cad, machinist-gold, cyber-emerald, aero-titanium }
+
+export global Theme {
+    in-out property <ThemeMode> mode: ThemeMode.industrial-light;
+    // Font option index, in the order of the font menu
+    in-out property <int> font: 0;
+    // Width of the screen in logical px, for wrapping layouts
+    in-out property <length> screen-width: 412px;
+
+    out property <bool> is-dark: mode != ThemeMode.industrial-light;
+    out property <color> bg-main: mode == ThemeMode.industrial-light ? #F1F5F9 : mode == ThemeMode.blueprint-cad ? #0A192F : mode == ThemeMode.machinist-gold ? #18181B : mode == ThemeMode.cyber-emerald ? #05100A : #0B0F19;
+    out property <color> bg-card: mode == ThemeMode.industrial-light ? #FFFFFF : mode == ThemeMode.blueprint-cad ? #112240 : mode == ThemeMode.machinist-gold ? #27272A : mode == ThemeMode.cyber-emerald ? #0B1F15 : #111827;
+    out property <color> bg-elevated: mode == ThemeMode.industrial-light ? #F8FAFC : mode == ThemeMode.blueprint-cad ? #1D3557 : mode == ThemeMode.machinist-gold ? #3F3F46 : mode == ThemeMode.cyber-emerald ? #123122 : #1E293B;
+    out property <color> text-main: mode == ThemeMode.industrial-light ? #0F172A : mode == ThemeMode.blueprint-cad ? #E6F1FF : mode == ThemeMode.machinist-gold ? #FAFAFA : mode == ThemeMode.cyber-emerald ? #ECFDF5 : #F8FAFC;
+    out property <color> text-muted: mode == ThemeMode.industrial-light ? #475569 : mode == ThemeMode.blueprint-cad ? #8892B0 : mode == ThemeMode.machinist-gold ? #A1A1AA : mode == ThemeMode.cyber-emerald ? #6EE7B7 : #94A3B8;
+    out property <color> border: mode == ThemeMode.industrial-light ? #CBD5E1 : mode == ThemeMode.blueprint-cad ? #233554 : mode == ThemeMode.machinist-gold ? #52525B : mode == ThemeMode.cyber-emerald ? #065F46 : #374151;
+    out property <color> accent: mode == ThemeMode.industrial-light ? #0284C7 : mode == ThemeMode.blueprint-cad ? #00B4D8 : mode == ThemeMode.machinist-gold ? #F59E0B : mode == ThemeMode.cyber-emerald ? #10B981 : #06B6D4;
+    out property <color> accent2: mode == ThemeMode.industrial-light ? #D97706 : mode == ThemeMode.blueprint-cad ? #FFB703 : mode == ThemeMode.machinist-gold ? #38BDF8 : mode == ThemeMode.cyber-emerald ? #FBBF24 : #F59E0B;
+    out property <color> red: #DC2626;
+    out property <color> green: #059669;
+    out property <color> amber: #D97706;
+    out property <color> sky: #38BDF8;
+
+    // Tones used by rows and banners: 0 normal, 1 accent, 2 accent2, 3 good, 4 warning, 5 bad, 6 muted
+    public pure function tone(t: int) -> color {
+        if (t == 1) { return accent; }
+        if (t == 2) { return accent2; }
+        if (t == 3) { return green; }
+        if (t == 4) { return amber; }
+        if (t == 5) { return red; }
+        if (t == 6) { return text-muted; }
+        if (t == 7) { return #22C55E; }
+        if (t == 8) { return #F59E0B; }
+        return text-main;
+    }
+
+    out property <string> font-family: font == 0 ? "Roboto Mono" : font == 1 ? "Inter" : font == 2 ? "Montserrat" : font == 3 ? "Oswald" : font == 4 ? "Playfair Display" : font == 5 ? "Open Sans" : font == 6 ? "Poppins" : font == 7 ? "Lato" : font == 8 ? "Fira Code" : font == 9 ? "Cinzel" : font == 10 ? "Space Mono" : font == 11 ? "Roboto" : font == 12 ? "monospace" : font == 13 ? "sans-serif" : "serif";
+    out property <string> mono: "Roboto Mono";
+}
+
+export global Icons {
+    out property <image> add: @image-url("icons/add.svg");
+    out property <image> architecture: @image-url("icons/architecture.svg");
+    out property <image> arrow-drop-down: @image-url("icons/arrow_drop_down.svg");
+    out property <image> attach-file: @image-url("icons/attach_file.svg");
+    out property <image> build: @image-url("icons/build.svg");
+    out property <image> camera: @image-url("icons/camera_alt.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> check-circle: @image-url("icons/check_circle.svg");
+    out property <image> close: @image-url("icons/close.svg");
+    out property <image> cloud-upload: @image-url("icons/cloud_upload.svg");
+    out property <image> copy: @image-url("icons/content_copy.svg");
+    out property <image> dark-mode: @image-url("icons/dark_mode.svg");
+    out property <image> delete: @image-url("icons/delete.svg");
+    out property <image> document-scanner: @image-url("icons/document_scanner.svg");
+    out property <image> download: @image-url("icons/download.svg");
+    out property <image> engineering: @image-url("icons/engineering.svg");
+    out property <image> error: @image-url("icons/error_outline.svg");
+    out property <image> expand-less: @image-url("icons/expand_less.svg");
+    out property <image> expand-more: @image-url("icons/expand_more.svg");
+    out property <image> fireplace: @image-url("icons/fireplace.svg");
+    out property <image> fitness: @image-url("icons/fitness_center.svg");
+    out property <image> flash: @image-url("icons/flash_on.svg");
+    out property <image> image: @image-url("icons/image.svg");
+    out property <image> info: @image-url("icons/info.svg");
+    out property <image> key: @image-url("icons/key.svg");
+    out property <image> light-mode: @image-url("icons/light_mode.svg");
+    out property <image> fire: @image-url("icons/local_fire_department.svg");
+    out property <image> mic: @image-url("icons/mic.svg");
+    out property <image> photo-library: @image-url("icons/photo_library.svg");
+    out property <image> pdf: @image-url("icons/picture_as_pdf.svg");
+    out property <image> precision: @image-url("icons/precision_manufacturing.svg");
+    out property <image> psychology: @image-url("icons/psychology.svg");
+    out property <image> refresh: @image-url("icons/refresh.svg");
+    out property <image> remove: @image-url("icons/remove.svg");
+    out property <image> rotate-right: @image-url("icons/rotate_right.svg");
+    out property <image> science: @image-url("icons/science.svg");
+    out property <image> search: @image-url("icons/search.svg");
+    out property <image> send: @image-url("icons/send.svg");
+    out property <image> share: @image-url("icons/share.svg");
+    out property <image> shield: @image-url("icons/shield.svg");
+    out property <image> smart-toy: @image-url("icons/smart_toy.svg");
+    out property <image> speed: @image-url("icons/speed.svg");
+    out property <image> straighten: @image-url("icons/straighten.svg");
+    out property <image> tune: @image-url("icons/tune.svg");
+    out property <image> verified: @image-url("icons/verified.svg");
+    out property <image> warning: @image-url("icons/warning.svg");
+    out property <image> premium: @image-url("icons/workspace_premium.svg");
+    out property <image> zoom-in: @image-url("icons/zoom_in.svg");
+}

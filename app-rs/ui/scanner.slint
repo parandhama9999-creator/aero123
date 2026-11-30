@@ -1,0 +1,510 @@
+// Tab 4, AI Scanner: reads a drawing (AI or on-phone OCR) and gives the total volume as per drawing.
+
+import { Theme, Icons } from "theme.slint";
+import { Kv, Dropdown, Field } from "widgets.slint";
+import { PyIssue } from "sizing.slint";
+import { ScrollView, Spinner } from "std-widgets.slint";
+
+export struct VolItem { feature: string, detail: string, volume: string, negative: bool }
+export struct OcrRow { text: string, source: string, role: string }
+export struct Part3 { title: string, volume: string, grams: string, tone: int }
+
+export global Scanner {
+    in property <bool> key-ok;
+    // Shop defaults
+    in property <string> shop-line;
+    in-out property <bool> shop-editing;
+    in property <string> shop-material;
+    in property <[string]> shop-material-items;
+    in property <string> shop-class;
+    in property <[string]> shop-class-items;
+    in property <string> shop-coating;
+    in property <[string]> shop-coating-items;
+    in-out property <string> shop-batch;
+    in property <string> upload-label;
+    in property <string> camera-label;
+    in property <string> analyze-label;
+    // Attachment
+    in property <bool> has-attachment;
+    in property <string> file-name;
+    in property <string> file-size;
+    in property <bool> is-pdf;
+    in property <int> page;
+    in property <int> pages;
+    in property <image> preview;
+    in property <bool> analyzing;
+    in property <string> error;
+    // OCR
+    in property <[OcrRow]> ocr;
+    in property <[string]> ocr-roles;
+    in property <string> ocr-intro;
+    in property <bool> ocr-can-use;
+    // Result
+    in property <bool> has-spec;
+    in property <string> ps-title;
+    in property <string> ps-sub;
+    in property <[Kv]> ps-rows;
+    in property <string> ps-status;
+    in property <int> ps-tone;
+    in property <string> ps-defaults;
+    in property <string> vol-total;
+    in property <string> vol-sub;
+    in property <[Part3]> vol-parts;
+    in property <string> vol-head-note;
+    in property <string> vol-cutoff;
+    in property <string> vol-status;
+    in property <int> vol-tone;
+    in property <image> vol-outline;
+    in property <bool> has-outline;
+    in-out property <length> outline-w;
+    in property <string> vol-basis;
+    in property <[VolItem]> vol-items;
+    in property <string> vol-cross;
+    in property <[string]> vol-not-on;
+    in property <[string]> vol-cautions;
+    in property <string> vol-from;
+    in property <string> spec-summary;
+    in property <[Kv]> spec-rows;
+    in property <string> spec-assumed;
+    in property <bool> has-forging;
+    in property <[Kv]> forging-rows;
+    in property <string> forging-note;
+    in property <string> forging-missing;
+    in property <[Kv]> dims;
+    in property <string> read-by;
+    in property <int> py-level;
+    in property <string> py-status;
+    in property <[PyIssue]> py-issues;
+    in-out property <bool> py-expanded;
+    in property <[string]> flow;
+    callback open-settings();
+    callback shop-batch-edited();
+    callback upload();
+    callback camera();
+    callback sample(int);
+    callback clear();
+    callback page-step(int);
+    callback analyze();
+    callback ocr-use();
+    callback share-report();
+    callback copy-volume();
+    callback copy-dims();
+    callback ask-copilot();
+    callback apply();
+    callback outline-resized();
+}
+
+component Box inherits Rectangle {
+    in property <color> stroke: Theme.border;
+    in property <color> fill: Theme.bg-card;
+    in property <length> pad: 12px;
+    in property <length> gap: 4px;
+    background: fill;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: stroke;
+    height: bl.preferred-height;
+    bl := VerticalLayout {
+        padding: root.pad;
+        spacing: root.gap;
+        @children
+    }
+}
+
+component Head inherits Text {
+    font-size: 11px;
+    font-weight: 900;
+    wrap: word-wrap;
+}
+
+component Small inherits Text {
+    font-size: 10px;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component Row2 inherits HorizontalLayout {
+    in property <string> k;
+    in property <string> v;
+    height: self.preferred-height;
+    padding-left: 6px;
+    padding-right: 6px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    spacing: 8px;
+    Text { text: root.k; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; horizontal-stretch: 0.45; min-width: 0px; }
+    Text { text: root.v; font-size: 10px; font-weight: 700; font-family: Theme.mono; color: Theme.text-main; wrap: word-wrap; horizontal-alignment: right; horizontal-stretch: 0.55; min-width: 0px; }
+}
+
+component Btn inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> tint: Theme.accent;
+    in property <color> ink: white;
+    in property <bool> outline;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 46px;
+    border-radius: 10px;
+    background: outline ? transparent : tint;
+    border-width: outline ? 1px : 0px;
+    border-color: Theme.border;
+    opacity: enabled ? 1 : 0.5;
+    HorizontalLayout {
+        alignment: center;
+        spacing: 6px;
+        padding-left: 8px;
+        padding-right: 8px;
+        if root.icon.width > 0: Image { source: root.icon; colorize: root.outline ? Theme.accent : root.ink; width: 16px; height: 16px; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; font-size: 11px; font-weight: 700; color: root.outline ? Theme.accent : root.ink; vertical-alignment: center; wrap: word-wrap; horizontal-alignment: center; }
+    }
+    TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+component Tone {
+    in property <int> t;
+    out property <color> c: t == 2 ? #D32F2F : t == 1 ? Theme.accent2 : t == 3 ? Theme.accent : #2E7D32;
+}
+
+export component ScannerScreen inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: page.preferred-height;
+    ps-tone := Tone { t: Scanner.ps-tone; }
+    vol-tone := Tone { t: Scanner.vol-tone; }
+    page := VerticalLayout {
+        width: root.visible-width;
+        height: self.preferred-height;
+        padding: 8px;
+        spacing: 8px;
+
+        Box {
+            pad: 14px;
+            gap: 10px;
+            HorizontalLayout {
+                height: self.preferred-height;
+                spacing: 6px;
+                Image { source: Icons.document-scanner; colorize: Theme.accent; width: 22px; height: 22px; }
+                Text { text: "AI DRAWING SCANNER — VOLUME AS PER DRAWING"; font-size: 12px; font-weight: 900; color: Theme.text-main; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                Rectangle {
+                    width: 32px;
+                    Image { source: Icons.key; colorize: Scanner.key-ok ? #2E7D32 : #D32F2F; width: 18px; height: 18px; }
+                    TouchArea { clicked => { Scanner.open-settings(); } }
+                }
+            }
+            Small { text: "Upload a PDF or a photo of the part drawing. The scanner reads every dimension and gives the total volume of the part as drawn, with its weight and cut-off length. A dimension the drawing does not show is listed with the value used instead — never guessed silently."; }
+            // Shop defaults
+            Box {
+                fill: Theme.bg-elevated;
+                stroke: Theme.accent2.with-alpha(0.6);
+                pad: 10px;
+                gap: 6px;
+                HorizontalLayout {
+                    height: self.preferred-height;
+                    spacing: 6px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        Text { text: "OUR REQUIREMENT (when the drawing does not say)"; font-size: 10px; font-weight: 900; color: Theme.accent2; wrap: word-wrap; }
+                        Text { text: Scanner.shop-line; font-size: 12px; font-weight: 700; font-family: Theme.mono; color: Theme.text-main; wrap: word-wrap; }
+                    }
+                    Text {
+                        text: Scanner.shop-editing ? "Done" : "Edit";
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: Theme.accent;
+                        vertical-alignment: center;
+                        TouchArea { clicked => { Scanner.shop-editing = !Scanner.shop-editing; } }
+                    }
+                }
+                if Scanner.shop-editing: VerticalLayout {
+                    height: self.preferred-height;
+                    spacing: 6px;
+                    Dropdown { key: "scan.mat"; label: "Material"; text: Scanner.shop-material; items: Scanner.shop-material-items; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Dropdown { key: "scan.class"; label: "Property class"; text: Scanner.shop-class; items: Scanner.shop-class-items; }
+                        Dropdown { key: "scan.coat"; label: "Coating"; text: Scanner.shop-coating; items: Scanner.shop-coating-items; }
+                    }
+                    Field { label: "Batch quantity (pcs)"; text <=> Scanner.shop-batch; input-type: InputType.number; edited => { Scanner.shop-batch-edited(); } }
+                    Small { text: "Material, class and coating apply to the next scan. A value printed on the drawing always wins. Batch quantity updates the report straight away."; }
+                }
+            }
+            HorizontalLayout {
+                height: self.preferred-height;
+                spacing: 8px;
+                Btn { horizontal-stretch: 1; icon: Icons.cloud-upload; text: Scanner.upload-label; clicked => { Scanner.upload(); } }
+                Btn { horizontal-stretch: 1; icon: Icons.camera; text: Scanner.camera-label; tint: Theme.accent2; ink: black; clicked => { Scanner.camera(); } }
+            }
+            Text { text: "OR LOAD SAMPLE AEROSPACE DRAWING:"; font-size: 10px; font-weight: 900; color: Theme.text-muted; }
+            ScrollView {
+                height: 52px;
+                content-width: max(self.visible-width, sl.preferred-width);
+                content-height: self.visible-height;
+                sl := HorizontalLayout {
+                    spacing: 8px;
+                    height: 46px;
+                    for s[i] in [{t: "M8 SHCS (Ti-6Al-4V)", s: "DIN 912"}, {t: "M12 Flange (4140 Alloy)", s: "ISO 4162"}, {t: "1/2-20 Stud (Inconel 718)", s: "MS21250"}]: Rectangle {
+                        background: Theme.bg-elevated;
+                        border-radius: 8px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        width: sv.preferred-width;
+                        sv := VerticalLayout {
+                            padding: 8px;
+                            Text { text: s.t; font-size: 10px; font-weight: 700; color: Theme.text-main; }
+                            Text { text: s.s; font-size: 8.5px; color: Theme.accent2; }
+                        }
+                        TouchArea { clicked => { Scanner.sample(i); } }
+                    }
+                }
+            }
+            if Scanner.has-attachment: VerticalLayout {
+                height: self.preferred-height;
+                spacing: 10px;
+                Box {
+                    fill: Theme.bg-elevated;
+                    pad: 10px;
+                    HorizontalLayout {
+                        height: self.preferred-height;
+                        spacing: 8px;
+                        Rectangle {
+                            width: 32px;
+                            height: 32px;
+                            border-radius: 6px;
+                            background: (Scanner.is-pdf ? #D32F2F : Theme.accent).with-alpha(0.2);
+                            Image { source: Scanner.is-pdf ? Icons.pdf : Icons.image; colorize: Scanner.is-pdf ? #D32F2F : Theme.accent; width: 18px; height: 18px; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text { text: Scanner.file-name; font-size: 11px; font-weight: 700; color: Theme.text-main; overflow: elide; }
+                            Text { text: Scanner.file-size; font-size: 10px; color: Theme.text-muted; overflow: elide; }
+                        }
+                        if Scanner.pages > 1: HorizontalLayout {
+                            spacing: 4px;
+                            Text { text: "◀"; font-size: 14px; color: Theme.accent; vertical-alignment: center; TouchArea { clicked => { Scanner.page-step(-1); } } }
+                            Text { text: (Scanner.page + 1) + "/" + Scanner.pages; font-size: 10px; color: Theme.text-muted; vertical-alignment: center; }
+                            Text { text: "▶"; font-size: 14px; color: Theme.accent; vertical-alignment: center; TouchArea { clicked => { Scanner.page-step(1); } } }
+                        }
+                        Rectangle {
+                            width: 28px;
+                            Image { source: Icons.close; colorize: Theme.text-muted; width: 16px; height: 16px; }
+                            TouchArea { clicked => { Scanner.clear(); } }
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 210px;
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: black;
+                    clip: true;
+                    Image { source: Scanner.preview; width: parent.width; height: parent.height; image-fit: contain; }
+                }
+                Rectangle {
+                    height: 46px;
+                    border-radius: 10px;
+                    background: Theme.accent;
+                    opacity: Scanner.analyzing ? 0.6 : 1;
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        if Scanner.analyzing: Spinner { indeterminate: true; width: 18px; height: 18px; y: 14px; }
+                        if !Scanner.analyzing: Image { source: Icons.flash; colorize: white; width: 18px; height: 18px; y: 14px; }
+                        Text { text: Scanner.analyzing ? "Reading the drawing..." : Scanner.analyze-label; font-size: 12px; font-weight: 700; color: white; vertical-alignment: center; }
+                    }
+                    TouchArea { enabled: !Scanner.analyzing; clicked => { Scanner.analyze(); } }
+                }
+            }
+            if Scanner.error != "": Rectangle {
+                background: #D32F2F.with-alpha(0.15);
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: #D32F2F.with-alpha(0.5);
+                height: el.preferred-height;
+                el := HorizontalLayout {
+                    padding: 10px;
+                    spacing: 8px;
+                    Image { source: Icons.error; colorize: #D32F2F; width: 18px; height: 18px; }
+                    Text { text: Scanner.error; font-size: 11px; font-weight: 600; color: #D32F2F; wrap: word-wrap; horizontal-stretch: 1; }
+                }
+            }
+            // On-phone OCR: the user assigns each number
+            if Scanner.ocr.length > 0: Box {
+                fill: Theme.bg-elevated;
+                stroke: Theme.accent2.with-alpha(0.6);
+                gap: 6px;
+                Head { text: "READ ON PHONE (OCR) — TAP WHAT EACH NUMBER IS"; color: Theme.accent2; }
+                Small { text: Scanner.ocr-intro; }
+                for o[i] in Scanner.ocr: HorizontalLayout {
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        Text { text: o.text; font-size: 13px; font-weight: 700; font-family: Theme.mono; color: Theme.text-main; }
+                        Text { text: o.source; font-size: 9px; color: Theme.text-muted; overflow: elide; }
+                    }
+                    Dropdown { key: "scan.ocr." + i; label: ""; text: o.role; items: Scanner.ocr-roles; horizontal-stretch: 1; }
+                }
+                Btn { text: "Use these values"; enabled: Scanner.ocr-can-use; clicked => { Scanner.ocr-use(); } }
+            }
+            if Scanner.has-spec: VerticalLayout {
+                height: self.preferred-height;
+                spacing: 10px;
+                // Production summary
+                Box {
+                    stroke: Theme.accent;
+                    gap: 3px;
+                    Head { text: Scanner.ps-title; color: Theme.accent; }
+                    Small { text: Scanner.ps-sub; }
+                    for r in Scanner.ps-rows: Text { text: r.k + ": " + r.v; font-size: 12px; font-weight: 700; font-family: Theme.mono; color: r.tone == 5 ? #D32F2F : r.tone == 1 ? Theme.accent : Theme.text-main; wrap: word-wrap; }
+                    Text { text: Scanner.ps-status; font-size: 11px; font-weight: 700; color: ps-tone.c; wrap: word-wrap; }
+                    if Scanner.ps-defaults != "": Small { text: Scanner.ps-defaults; }
+                    Btn { text: "Share Full Production Report"; clicked => { Scanner.share-report(); } }
+                    Small { text: "Cut-off, weights, wire options, anneal, heading stations, thread rolling, heat treatment, Zn-Ni baking, mechanical limits, standard check and recommendations."; }
+                }
+                // Volume as per drawing
+                Box {
+                    stroke: vol-tone.c;
+                    border-width: 1.5px;
+                    Head { text: "TOTAL VOLUME AS PER DRAWING"; color: Theme.accent2; }
+                    Text { text: Scanner.vol-total; font-size: 26px; font-weight: 900; font-family: Theme.mono; color: Theme.text-main; }
+                    Text { text: Scanner.vol-sub; font-size: 11px; font-weight: 700; font-family: Theme.mono; color: Theme.text-main; wrap: word-wrap; }
+                    Rectangle {
+                        background: Theme.bg-elevated;
+                        border-radius: 6px;
+                        height: pr.preferred-height;
+                        pr := HorizontalLayout {
+                            padding: 6px;
+                            for p in Scanner.vol-parts: VerticalLayout {
+                                horizontal-stretch: 1;
+                                Text { text: p.title; font-size: 8.5px; font-weight: 900; color: Theme.text-muted; horizontal-alignment: center; }
+                                Text { text: p.volume; font-size: 12px; font-weight: 900; font-family: Theme.mono; color: p.tone == 1 ? Theme.accent : p.tone == 2 ? Theme.accent2 : Theme.text-main; horizontal-alignment: center; }
+                                Text { text: p.grams; font-size: 9px; color: Theme.text-muted; horizontal-alignment: center; }
+                            }
+                        }
+                    }
+                    Text { text: Scanner.vol-head-note; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                    Text { text: Scanner.vol-cutoff; font-size: 11px; font-weight: 700; font-family: Theme.mono; color: Theme.accent; wrap: word-wrap; }
+                    Rectangle {
+                        background: vol-tone.c.with-alpha(0.15);
+                        border-radius: 6px;
+                        height: vs.preferred-height + 10px;
+                        vs := Text { x: 8px; width: parent.width - 16px; text: Scanner.vol-status; font-size: 10px; font-weight: 900; color: vol-tone.c; wrap: word-wrap; }
+                    }
+                    if Scanner.has-outline: Rectangle {
+                        height: 190px;
+                        border-radius: 8px;
+                        background: #0F172A;
+                        changed width => { Scanner.outline-w = self.width; Scanner.outline-resized(); }
+                        init => { Scanner.outline-w = self.width; Scanner.outline-resized(); }
+                        Image { source: Scanner.vol-outline; width: parent.width; height: parent.height; }
+                    }
+                    if Scanner.has-outline: Text { text: "The part as understood from the drawing, to scale (long shanks broken). Compare it with the drawing."; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                    Text { text: "VOLUME BREAKDOWN — " + Scanner.vol-basis; font-size: 10px; font-weight: 900; color: Theme.accent; wrap: word-wrap; }
+                    for it in Scanner.vol-items: HorizontalLayout {
+                        height: self.preferred-height;
+                        spacing: 8px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text { text: it.feature; font-size: 10.5px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                            Text { text: it.detail; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                        }
+                        Text { text: it.volume; font-size: 10.5px; font-weight: 700; font-family: Theme.mono; color: it.negative ? #D32F2F : Theme.text-main; }
+                    }
+                    HorizontalLayout {
+                        height: self.preferred-height;
+                        Text { text: "TOTAL"; font-size: 11px; font-weight: 900; color: Theme.text-main; horizontal-stretch: 1; }
+                        Text { text: Scanner.vol-total; font-size: 11px; font-weight: 900; font-family: Theme.mono; color: Theme.text-main; }
+                    }
+                    if Scanner.vol-cross != "": Text { text: Scanner.vol-cross; font-size: 9.5px; color: Theme.text-muted; wrap: word-wrap; }
+                    if Scanner.vol-not-on.length > 0: Text { text: "NOT ON THE DRAWING — VALUE USED INSTEAD (" + Scanner.vol-not-on.length + ")"; font-size: 10px; font-weight: 900; color: Theme.accent; wrap: word-wrap; }
+                    for t in Scanner.vol-not-on: Text { text: "• " + t; font-size: 9.5px; color: Theme.text-main; wrap: word-wrap; }
+                    if Scanner.vol-cautions.length > 0: Text { text: "NOT IN THIS VOLUME / CHECK"; font-size: 10px; font-weight: 900; color: #D32F2F; }
+                    for t in Scanner.vol-cautions: Text { text: "• " + t; font-size: 9.5px; color: Theme.text-main; wrap: word-wrap; }
+                    if Scanner.vol-from != "": Text { text: Scanner.vol-from; font-size: 9.5px; color: Theme.text-main; wrap: word-wrap; }
+                    Text { text: "Chamfers, fillet radii and the thread run-out are not counted (typically under 1 % of the volume)."; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                    Btn { outline: true; height: 40px; text: "Copy Volume Breakdown"; clicked => { Scanner.copy-volume(); } }
+                }
+                // Specification read from the drawing
+                Box {
+                    fill: Theme.bg-elevated;
+                    stroke: #2E7D32.with-alpha(0.6);
+                    HorizontalLayout {
+                        height: self.preferred-height;
+                        spacing: 6px;
+                        Image { source: Icons.check-circle; colorize: #2E7D32; width: 18px; height: 18px; }
+                        Head { text: "SPECIFICATION READ FROM THE DRAWING"; color: #2E7D32; horizontal-stretch: 1; }
+                    }
+                    Small { text: Scanner.spec-summary; font-size: 11px; }
+                    for r in Scanner.spec-rows: Row2 { k: r.k; v: r.v; }
+                    if Scanner.spec-assumed != "": Text { text: Scanner.spec-assumed; font-size: 10px; font-weight: 700; color: Theme.accent; wrap: word-wrap; }
+                    if Scanner.has-forging: Box {
+                        stroke: Theme.accent2.with-alpha(0.5);
+                        pad: 10px;
+                        gap: 3px;
+                        Head { text: "FORGING DATA FROM DRAWING"; color: Theme.accent2; }
+                        for r in Scanner.forging-rows: Row2 { k: r.k; v: r.v; }
+                        Small { text: Scanner.forging-note; }
+                        if Scanner.forging-missing != "": Text { text: Scanner.forging-missing; font-size: 10px; color: Theme.accent; wrap: word-wrap; }
+                    }
+                    if Scanner.dims.length > 0: Text { text: "DIMENSIONS EXTRACTED FROM DRAWING (" + Scanner.dims.length + ")"; font-size: 10px; font-weight: 900; color: Theme.accent; }
+                    for r in Scanner.dims: Row2 { k: r.k; v: r.v; }
+                    if Scanner.dims.length > 0: Btn { outline: true; height: 40px; text: "Copy Dimensions"; clicked => { Scanner.copy-dims(); } }
+                    Text { text: Scanner.read-by; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                    Btn { text: "Ask the Co-Pilot About This Drawing"; clicked => { Scanner.ask-copilot(); } }
+                    Btn { icon: Icons.check-circle; text: "Apply Extracted Specs to Sizing"; tint: #2E7D32; clicked => { Scanner.apply(); } }
+                    // Process flow and the same release gate as the Sizing tab
+                    Box {
+                        stroke: Theme.accent.with-alpha(0.5);
+                        gap: 8px;
+                        HorizontalLayout {
+                            height: self.preferred-height;
+                            spacing: 6px;
+                            Image { source: Icons.precision; colorize: Theme.accent; width: 18px; height: 18px; }
+                            Head { text: "PROCESS FLOW & POKA-YOKE CHECK OF THE DRAWING"; color: Theme.text-main; horizontal-stretch: 1; }
+                        }
+                        pyr := Rectangle {
+                            property <color> status: Scanner.py-level == 3 ? #E11D48 : Scanner.py-level == 2 ? #D97706 : Scanner.py-level == 1 ? #2563EB : #16A34A;
+                            border-radius: 12px;
+                            border-width: 1.5px;
+                            border-color: status;
+                            background: status.with-alpha(0.08);
+                            height: pyl.preferred-height;
+                            pyl := VerticalLayout {
+                                padding: 10px;
+                                spacing: 8px;
+                                Rectangle {
+                                    border-radius: 8px;
+                                    background: pyr.status;
+                                    height: pyh.preferred-height;
+                                    pyh := HorizontalLayout {
+                                        padding: 8px;
+                                        spacing: 8px;
+                                        Image { source: Scanner.py-issues.length == 0 ? Icons.check-circle : Icons.warning; colorize: white; width: 18px; height: 18px; }
+                                        Text { text: Scanner.py-status; font-size: 11px; font-weight: 900; color: white; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                                        if Scanner.py-issues.length > 0: Text { text: Scanner.py-expanded ? "▲" : "▼"; font-size: 11px; color: white; vertical-alignment: center; }
+                                    }
+                                    TouchArea { enabled: Scanner.py-issues.length > 0; clicked => { Scanner.py-expanded = !Scanner.py-expanded; } }
+                                }
+                                for i in Scanner.py-expanded ? Scanner.py-issues : []: VerticalLayout {
+                                    property <color> c: i.level == 3 ? #E11D48 : i.level == 2 ? #D97706 : #2563EB;
+                                    height: self.preferred-height;
+                                    spacing: 1px;
+                                    Text { text: "[" + i.severity + "] " + i.title; font-size: 11.5px; font-weight: 900; color: c; wrap: word-wrap; }
+                                    Text { text: i.detail; font-size: 10.5px; color: Theme.text-main; wrap: word-wrap; }
+                                    Text { text: "Fix: " + i.fix; font-size: 10.5px; font-weight: 600; color: c; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                        Box {
+                            fill: Theme.bg-elevated;
+                            pad: 10px;
+                            gap: 2px;
+                            for f[i] in Scanner.flow: Text { text: f; font-size: i == 0 ? 10px : 9.5px; font-weight: i == 0 ? 700 : 400; color: i == 0 ? Theme.accent2 : Theme.text-main; wrap: word-wrap; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

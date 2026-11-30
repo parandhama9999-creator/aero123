@@ -1,0 +1,405 @@
+// The app window: top bar, the eight tabs, the intro, the first-launch disclaimer, the zoom controls and the
+// shared picker sheet.
+
+import { Theme, ThemeMode, Icons } from "theme.slint";
+import { PickerSheet, Picker, Toast, ToastView, Button2 } from "widgets.slint";
+import { ScrollView } from "std-widgets.slint";
+import { SizingScreen, Sizing, Line, PyIssue, WireRow, Triple3, Stat3 } from "sizing.slint";
+import { Kv, PickItem } from "widgets.slint";
+import { CatalogDialog, Catalog, CatItem, PresetItem } from "catalog.slint";
+import { PricingDialog, Pricing } from "pricing.slint";
+import { SettingsDialog, Settings, ModelRow } from "settings.slint";
+import { ForgingScreen, Forging, HtStage, CycStage, CycleV, FStage, RouteV } from "forging.slint";
+import { QualityScreen, Quality, QCardV, CheckItem, CheckPhase, PpapEl } from "quality.slint";
+import { EightDScreen, EightD, ReportV } from "eightd.slint";
+import { MediaScreen, Media, MediaModelV } from "media.slint";
+import { CoPilotScreen, CoPilot, ChatMsgV, FactV } from "copilot.slint";
+import { ScannerScreen, Scanner, VolItem, OcrRow, Part3 } from "scanner.slint";
+import { ToolingScreen, Tooling, ToolItemV, StationV, WireChip, Warn } from "tooling.slint";
+
+export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn, Forging, HtStage, CycStage, CycleV, FStage, RouteV, Quality, QCardV, CheckItem, CheckPhase, PpapEl, EightD, ReportV, Media, MediaModelV, Settings, ModelRow, CoPilot, ChatMsgV, FactV, Scanner, VolItem, OcrRow, Part3 }
+
+export global L10n {
+    in-out property <[string]> tabs: ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Images & Video", "8. Quality"];
+    in-out property <string> subtitle: "Thread Master • ISO 898-1";
+    in-out property <string> theme: "Theme";
+    in-out property <string> font: "Font";
+    in-out property <string> sync: "Sync";
+    in-out property <string> key: "Key";
+}
+
+export global Shell {
+    in-out property <int> tab: 0;
+    in-out property <bool> usd;
+    in-out property <string> tier: "FREE";
+    in-out property <bool> landscape;
+    in-out property <string> theme-label: "☀️";
+    in-out property <string> font-label: "🔤";
+    callback set-usd(bool);
+    callback open-theme-menu();
+    callback open-font-menu();
+    callback toggle-orientation();
+    callback open-pricing();
+    callback open-settings();
+    callback refresh();
+    callback tab-selected(int);
+}
+
+component TopButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> tint: Theme.text-main;
+    in property <color> stroke: Theme.border;
+    in property <color> fill: Theme.bg-elevated;
+    callback clicked;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: stroke;
+    background: fill;
+    height: 24px;
+    HorizontalLayout {
+        padding-left: 5px;
+        padding-right: 5px;
+        spacing: 3px;
+        alignment: center;
+        if root.icon.width > 0: Image { source: root.icon; colorize: root.tint; width: 13px; height: 13px; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; font-size: 9px; font-weight: 700; color: root.tint; vertical-alignment: center; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component TopBar inherits Rectangle {
+    background: Theme.bg-card;
+    border-width: 1px;
+    border-color: Theme.border;
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 3px;
+        padding-bottom: 3px;
+        spacing: 2px;
+        HorizontalLayout {
+            spacing: 5px;
+            alignment: start;
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 8px;
+                background: Theme.accent;
+                Image { source: Icons.precision; colorize: white; width: 15px; height: 15px; }
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 3px;
+                    alignment: start;
+                    Text { text: "AEROFAST PRO"; font-size: 11.5px; font-weight: 900; color: Theme.accent; vertical-alignment: center; }
+                    Rectangle {
+                        border-radius: 4px;
+                        background: Theme.accent2;
+                        width: badge.preferred-width + 6px;
+                        height: badge.preferred-height + 2px;
+                        y: (parent.height - self.height) / 2;
+                        badge := Text { text: "M0.25–M64"; font-size: 7.5px; font-weight: 900; color: black; }
+                    }
+                }
+                Text { text: L10n.subtitle; font-size: 8px; color: Theme.text-muted; }
+            }
+        }
+        // Controls wrap onto the next line on narrow screens
+        HorizontalLayout {
+            spacing: 3px;
+            alignment: end;
+            // Currency ₹ / $
+            Rectangle {
+                border-radius: 6px;
+                border-width: 1px;
+                border-color: Theme.border;
+                background: Theme.bg-elevated;
+                height: 24px;
+                width: cur.preferred-width + 2px;
+                cur := HorizontalLayout {
+                    padding: 1px;
+                    Rectangle {
+                        border-radius: 4px;
+                        background: !Shell.usd ? Theme.accent : transparent;
+                        width: 18px;
+                        Text { text: "₹"; font-size: 9.5px; font-weight: 700; color: !Shell.usd ? white : Theme.text-muted; }
+                        TouchArea { clicked => { Shell.set-usd(false); } }
+                    }
+                    Rectangle {
+                        border-radius: 4px;
+                        background: Shell.usd ? Theme.accent : transparent;
+                        width: 18px;
+                        Text { text: "$"; font-size: 9.5px; font-weight: 700; color: Shell.usd ? white : Theme.text-muted; }
+                        TouchArea { clicked => { Shell.set-usd(true); } }
+                    }
+                }
+            }
+            TopButton { text: Shell.theme-label + " " + L10n.theme; clicked => { Shell.open-theme-menu(); } }
+            TopButton { text: Shell.font-label + " " + L10n.font; clicked => { Shell.open-font-menu(); } }
+            TopButton {
+                text: Shell.landscape ? "🔄 Land" : "📱 Port";
+                tint: Shell.landscape ? Theme.accent : Theme.text-main;
+                stroke: Shell.landscape ? Theme.accent : Theme.border;
+                fill: Shell.landscape ? Theme.accent.with-alpha(0.2) : Theme.bg-elevated;
+                clicked => { Shell.toggle-orientation(); }
+            }
+            TopButton {
+                text: Shell.tier;
+                icon: Icons.premium;
+                tint: Theme.accent2;
+                stroke: Theme.accent2;
+                fill: Theme.accent2.with-alpha(0.15);
+                clicked => { Shell.open-pricing(); }
+            }
+            TopButton { text: L10n.sync; icon: Icons.refresh; tint: Theme.accent; stroke: Theme.accent.with-alpha(0.6); clicked => { Shell.refresh(); } }
+            TopButton { text: L10n.key; icon: Icons.key; tint: Theme.accent2; stroke: Theme.accent2.with-alpha(0.6); clicked => { Shell.open-settings(); } }
+        }
+    }
+}
+
+component NavBar inherits Rectangle {
+    background: Theme.bg-card;
+    border-width: 1px;
+    border-color: Theme.border;
+    height: 36px;
+    Flickable {
+        content-width: max(self.width, row.preferred-width + 16px);
+        row := HorizontalLayout {
+            x: 8px;
+            padding-top: 4px;
+            padding-bottom: 4px;
+            spacing: 4px;
+            alignment: start;
+            for title[i] in L10n.tabs: Rectangle {
+                property <bool> on: Shell.tab == i;
+                border-radius: 8px;
+                border-width: 1px;
+                border-color: on ? Theme.accent : Theme.border;
+                background: on ? Theme.accent : Theme.bg-elevated;
+                width: tl.preferred-width;
+                tl := HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 5px;
+                    Image {
+                        source: i == 0 ? Icons.tune : i == 1 ? Icons.build : i == 2 ? Icons.fireplace : i == 3 ? Icons.camera : i == 4 ? Icons.smart-toy : i == 5 ? Icons.engineering : i == 6 ? Icons.photo-library : Icons.verified;
+                        colorize: on ? white : Theme.text-muted;
+                        width: 14px;
+                        height: 14px;
+                        y: (parent.height - self.height) / 2;
+                    }
+                    Text { text: title; font-size: 11px; font-weight: on ? 900 : 700; color: on ? white : Theme.text-main; vertical-alignment: center; }
+                }
+                TouchArea { clicked => { Shell.tab-selected(i); } }
+            }
+        }
+    }
+}
+
+export global Zoom {
+    in-out property <float> scale: 1.0;
+    in-out property <length> pan-x;
+    in-out property <length> pan-y;
+}
+
+component ZoomHud inherits Rectangle {
+    property <bool> zoomed: Zoom.scale > 1.05;
+    callback hint;
+    border-radius: 20px;
+    background: Theme.bg-card.with-alpha(0.92);
+    border-width: 1px;
+    border-color: zoomed ? Theme.accent : Theme.border;
+    drop-shadow-blur: 6px;
+    drop-shadow-color: #00000040;
+    width: hud.preferred-width;
+    height: 32px;
+    hud := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: 3px;
+            Image { source: Icons.straighten; colorize: zoomed ? Theme.accent : Theme.text-muted; width: 14px; height: 14px; y: (parent.height - self.height) / 2; }
+            Text { text: round(Zoom.scale * 100) + "%"; font-size: 11px; font-weight: 900; color: zoomed ? Theme.accent : Theme.text-main; vertical-alignment: center; }
+            TouchArea { clicked => { root.hint(); } }
+        }
+        for s[i] in ["-", "+"]: Rectangle {
+            width: 24px;
+            height: 24px;
+            y: 4px;
+            border-radius: 10px;
+            background: Theme.bg-elevated;
+            Text { text: s; font-size: 14px; font-weight: 700; color: Theme.text-main; }
+            TouchArea {
+                clicked => {
+                    if (i == 0) {
+                        Zoom.scale = max(1.0, Zoom.scale - 0.25);
+                        if (Zoom.scale <= 1.0) { Zoom.pan-x = 0; Zoom.pan-y = 0; }
+                    } else {
+                        Zoom.scale = min(3.5, Zoom.scale + 0.25);
+                    }
+                }
+            }
+        }
+        if zoomed: Rectangle {
+            y: 7px;
+            height: 18px;
+            width: rs.preferred-width + 12px;
+            border-radius: 10px;
+            background: Theme.accent;
+            rs := Text { text: "Reset"; font-size: 10px; font-weight: 700; color: white; }
+            TouchArea { clicked => { Zoom.scale = 1.0; Zoom.pan-x = 0; Zoom.pan-y = 0; } }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    in-out property <image> intro-frame;
+    in-out property <bool> intro-visible: true;
+    in-out property <bool> disclaimer-visible;
+    callback skip-intro();
+    callback disclaimer-ok();
+    callback zoom-hint();
+
+    title: "AeroFast Pro";
+    preferred-width: 412px;
+    preferred-height: 915px;
+    background: Theme.bg-main;
+    default-font-family: Theme.font-family;
+    changed width => { Theme.screen-width = self.width; }
+
+    // Content stays clear of the status bar, the navigation bar and the on-screen keyboard
+    property <length> keyboard-overlap: root.virtual-keyboard-size.height > 0 ? max(0px, root.height - root.virtual-keyboard-position.y) : 0px;
+    safe := Rectangle {
+        x: root.safe-area-insets.left;
+        y: root.safe-area-insets.top;
+        width: root.width - root.safe-area-insets.left - root.safe-area-insets.right;
+        height: root.height - root.safe-area-insets.top - max(root.safe-area-insets.bottom, root.keyboard-overlap);
+        VerticalLayout {
+            TopBar { }
+            NavBar { }
+            content := Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+                // Keeps the zoomed page covering the view: it can move by at most (scale − 1) × size
+                function clamp-x(v: length) -> length { return max(content.width * (1 - Zoom.scale), min(0px, v)); }
+                function clamp-y(v: length) -> length { return max(content.height * (1 - Zoom.scale), min(0px, v)); }
+                // Zooming out (pinch or the − button) pulls the page back into view
+                property <float> zoom-scale: Zoom.scale;
+                changed zoom-scale => {
+                    Zoom.pan-x = clamp-x(Zoom.pan-x);
+                    Zoom.pan-y = clamp-y(Zoom.pan-y);
+                }
+                // One-finger drag moves the page only while zoomed; taps still reach the buttons underneath
+                pan := SwipeGestureHandler {
+                    enabled: Zoom.scale > 1.05;
+                    handle-swipe-left: true;
+                    handle-swipe-right: true;
+                    handle-swipe-up: true;
+                    handle-swipe-down: true;
+                    property <bool> dragging;
+                    property <length> start-x;
+                    property <length> start-y;
+                    moved => {
+                        if (!self.dragging) {
+                            self.dragging = true;
+                            self.start-x = Zoom.pan-x;
+                            self.start-y = Zoom.pan-y;
+                        }
+                        Zoom.pan-x = clamp-x(self.start-x + self.current-position.x - self.pressed-position.x);
+                        Zoom.pan-y = clamp-y(self.start-y + self.current-position.y - self.pressed-position.y);
+                    }
+                    swiped => { self.dragging = false; }
+                    cancelled => { self.dragging = false; }
+                    Rectangle {
+                        transform-origin: { x: 0, y: 0 };
+                        transform-scale: Zoom.scale;
+                        x: Zoom.pan-x;
+                        y: Zoom.pan-y;
+                        width: parent.width;
+                        height: parent.height;
+                        if Shell.tab == 0: SizingScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 1: ToolingScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 2: ForgingScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 3: ScannerScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 4: CoPilotScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 5: EightDScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 6: MediaScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 7: QualityScreen { width: parent.width; height: parent.height; }
+                    }
+                }
+                // Pinch zooms around the fingers (the point under them stays put)
+                pinch := ScaleRotateGestureHandler {
+                    property <float> start-scale;
+                    property <length> start-x;
+                    property <length> start-y;
+                    started => {
+                        self.start-scale = Zoom.scale;
+                        self.start-x = Zoom.pan-x;
+                        self.start-y = Zoom.pan-y;
+                    }
+                    updated => {
+                        Zoom.scale = max(1.0, min(3.5, self.start-scale * self.scale));
+                        if (Zoom.scale <= 1.0) {
+                            Zoom.pan-x = 0;
+                            Zoom.pan-y = 0;
+                        } else {
+                            Zoom.pan-x = clamp-x(self.center.x - (self.center.x - self.start-x) * Zoom.scale / self.start-scale);
+                            Zoom.pan-y = clamp-y(self.center.y - (self.center.y - self.start-y) * Zoom.scale / self.start-scale);
+                        }
+                    }
+                }
+            }
+        }
+
+        ZoomHud {
+            x: parent.width - self.width - 12px;
+            y: parent.height - self.height - 24px;
+            hint => { root.zoom-hint(); }
+        }
+
+        CatalogDialog { width: parent.width; height: parent.height; }
+        PricingDialog { width: parent.width; height: parent.height; }
+        SettingsDialog { width: parent.width; height: parent.height; }
+        PickerSheet { width: parent.width; height: parent.height; }
+
+        if root.disclaimer-visible && !root.intro-visible: Rectangle {
+            background: #00000099;
+            TouchArea { }
+            Rectangle {
+                x: 24px;
+                width: parent.width - 48px;
+                height: dl.preferred-height;
+                y: (parent.height - self.height) / 2;
+                background: Theme.bg-card;
+                border-radius: 16px;
+                dl := VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { text: "Engineering reference only"; font-size: 18px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                    Text {
+                        text: "AeroFast Pro calculates fastener dimensions, processes and checks from published standards and material data. Results are for reference: verify every value against the current ISO / ASME / SAE / AMS standard, the customer drawing and your process qualification before production. The author accepts no liability for parts made from these results.";
+                        font-size: 13px;
+                        color: Theme.text-main;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        Button2 { text: "I understand"; font-size: 13px; clicked => { root.disclaimer-ok(); } }
+                    }
+                }
+            }
+        }
+
+        ToastView { x: 24px; width: parent.width - 48px; y: parent.height - self.height - 80px; }
+    }
+
+    if root.intro-visible: Rectangle {
+        background: #070B14;
+        Image { source: root.intro-frame; width: parent.width; height: parent.height; image-fit: fill; }
+        TouchArea { clicked => { root.skip-intro(); } }
+    }
+}
