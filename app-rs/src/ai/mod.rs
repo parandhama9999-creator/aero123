@@ -114,7 +114,8 @@ impl AiPrefs {
     pub fn load(&self) -> AiConfig {
         self.load_for(self.active())
     }
-    pub fn save(&mut self, cfg: &AiConfig) {
+    /// Saves the provider's settings; Err when the phone could not store the key (it is then not kept).
+    pub fn save(&mut self, cfg: &AiConfig) -> Result<(), String> {
         let n = cfg.provider.name().to_string();
         self.provider = n.clone();
         self.base.insert(n.clone(), cfg.base_url.trim().into());
@@ -122,9 +123,17 @@ impl AiPrefs {
         let key = cfg.api_key.trim();
         if key.is_empty() {
             self.keys.remove(&n);
-        } else {
-            self.keys.insert(n, crate::platform::encrypt(key));
+            return Ok(());
         }
+        let enc = crate::platform::encrypt(key);
+        // Read it back: a key that cannot be decrypted would silently switch the AI off
+        if enc.is_empty() || enc.starts_with("ERR:") || crate::platform::decrypt(&enc) != key {
+            self.keys.remove(&n);
+            let why = enc.strip_prefix("ERR:").unwrap_or("the phone's Keystore did not return a usable value");
+            return Err(format!("⛔ The key could not be stored securely on this phone ({why}). Nothing was saved."));
+        }
+        self.keys.insert(n, enc);
+        Ok(())
     }
     pub fn gemini_key(&self) -> String {
         self.load_for(AiProvider::Gemini).api_key
@@ -313,7 +322,7 @@ mod tests {
         assert!(base_url_problem("https://x.example/v1").is_none());
         let mut p = AiPrefs::default();
         assert!(!p.is_configured());
-        p.save(&AiConfig { provider: AiProvider::Gemini, base_url: AiProvider::Gemini.default_base_url().into(), model: String::new(), api_key: "k123".into() });
+        p.save(&AiConfig { provider: AiProvider::Gemini, base_url: AiProvider::Gemini.default_base_url().into(), model: String::new(), api_key: "k123".into() }).unwrap();
         assert_eq!(p.gemini_key(), "k123");
         assert!(p.is_configured());
         p.offline_only = true;

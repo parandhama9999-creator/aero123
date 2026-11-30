@@ -226,7 +226,7 @@ public class AeroActivity extends NativeActivity {
         return g.generateKey();
     }
 
-    /** "iv:ciphertext" in Base64, or "" if the Keystore refuses. */
+    /** "iv:ciphertext" in Base64, or "ERR:" and the reason if the Keystore refuses. */
     public String encrypt(String plain) {
         try {
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
@@ -234,7 +234,7 @@ public class AeroActivity extends NativeActivity {
             byte[] ct = c.doFinal(plain.getBytes(StandardCharsets.UTF_8));
             return Base64.encodeToString(c.getIV(), Base64.NO_WRAP) + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
         } catch (Exception e) {
-            return "";
+            return "ERR:" + e;
         }
     }
 

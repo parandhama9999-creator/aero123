@@ -121,9 +121,12 @@ pub fn wire(app: &Rc<App>) {
         match problem {
             Some(p) => s.set_status(p.into()),
             None => {
-                app.state.borrow_mut().ai.save(&cfg);
+                let res = app.state.borrow_mut().ai.save(&cfg);
                 app.save();
-                s.set_status(honest_status(&app).into());
+                s.set_status(match res {
+                    Ok(()) => honest_status(&app),
+                    Err(e) => e,
+                }.into());
                 app.refresh();
             }
         }
@@ -133,7 +136,7 @@ pub fn wire(app: &Rc<App>) {
         let mut cfg = form_config(&s);
         cfg.api_key.clear();
         s.set_key("".into());
-        app.state.borrow_mut().ai.save(&cfg);
+        let _ = app.state.borrow_mut().ai.save(&cfg);
         app.save();
         s.set_status(format!("{} key removed. {}", cfg.provider.label(), honest_status(&app)).into());
         app.refresh();
