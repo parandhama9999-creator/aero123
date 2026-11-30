@@ -3,6 +3,7 @@
 
 pub mod gemini;
 pub mod http;
+pub mod question;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
