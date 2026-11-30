@@ -4,6 +4,7 @@
 pub mod copilot;
 pub mod gemini;
 pub mod http;
+pub mod media;
 pub mod offline;
 pub mod question;
 pub mod scan;
