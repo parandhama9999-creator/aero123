@@ -271,79 +271,87 @@ export component AppWindow inherits Window {
     default-font-family: Theme.font-family;
     changed width => { Theme.screen-width = self.width; }
 
-    VerticalLayout {
-        TopBar { }
-        NavBar { }
-        content := Rectangle {
-            vertical-stretch: 1;
-            clip: true;
+    // Content stays clear of the status bar, the navigation bar and the on-screen keyboard
+    property <length> keyboard-overlap: root.virtual-keyboard-size.height > 0 ? max(0px, root.height - root.virtual-keyboard-position.y) : 0px;
+    safe := Rectangle {
+        x: root.safe-area-insets.left;
+        y: root.safe-area-insets.top;
+        width: root.width - root.safe-area-insets.left - root.safe-area-insets.right;
+        height: root.height - root.safe-area-insets.top - max(root.safe-area-insets.bottom, root.keyboard-overlap);
+        VerticalLayout {
+            TopBar { }
+            NavBar { }
+            content := Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+                Rectangle {
+                    transform-origin: { x: 0, y: 0 };
+                    transform-scale: Zoom.scale;
+                    x: Zoom.pan-x;
+                    y: Zoom.pan-y;
+                    width: parent.width;
+                    height: parent.height;
+                    if Shell.tab == 0: SizingScreen { width: parent.width; height: parent.height; }
+                    if Shell.tab == 1: ToolingScreen { width: parent.width; height: parent.height; }
+                    if Shell.tab == 2: ForgingScreen { width: parent.width; height: parent.height; }
+                    if Shell.tab == 3: ScannerScreen { width: parent.width; height: parent.height; }
+                    if Shell.tab == 4: CoPilotScreen { width: parent.width; height: parent.height; }
+                    if Shell.tab == 5: EightDScreen { width: parent.width; height: parent.height; }
+                    if Shell.tab == 6: MediaScreen { width: parent.width; height: parent.height; }
+                    if Shell.tab == 7: QualityScreen { width: parent.width; height: parent.height; }
+                }
+                pinch := ScaleRotateGestureHandler {
+                    property <float> start-scale;
+                    started => { self.start-scale = Zoom.scale; }
+                    updated => {
+                        Zoom.scale = max(1.0, min(3.5, self.start-scale * self.scale));
+                        if (Zoom.scale <= 1.0) { Zoom.pan-x = 0; Zoom.pan-y = 0; }
+                    }
+                }
+            }
+        }
+
+        ZoomHud {
+            x: parent.width - self.width - 12px;
+            y: parent.height - self.height - 24px;
+            hint => { root.zoom-hint(); }
+        }
+
+        CatalogDialog { width: parent.width; height: parent.height; }
+        PricingDialog { width: parent.width; height: parent.height; }
+        SettingsDialog { width: parent.width; height: parent.height; }
+        PickerSheet { width: parent.width; height: parent.height; }
+
+        if root.disclaimer-visible && !root.intro-visible: Rectangle {
+            background: #00000099;
+            TouchArea { }
             Rectangle {
-                transform-origin: { x: 0, y: 0 };
-                transform-scale: Zoom.scale;
-                x: Zoom.pan-x;
-                y: Zoom.pan-y;
-                width: parent.width;
-                height: parent.height;
-                if Shell.tab == 0: SizingScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 1: ToolingScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 2: ForgingScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 3: ScannerScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 4: CoPilotScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 5: EightDScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 6: MediaScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 7: QualityScreen { width: parent.width; height: parent.height; }
-            }
-            pinch := ScaleRotateGestureHandler {
-                property <float> start-scale;
-                started => { self.start-scale = Zoom.scale; }
-                updated => {
-                    Zoom.scale = max(1.0, min(3.5, self.start-scale * self.scale));
-                    if (Zoom.scale <= 1.0) { Zoom.pan-x = 0; Zoom.pan-y = 0; }
+                x: 24px;
+                width: parent.width - 48px;
+                height: dl.preferred-height;
+                y: (parent.height - self.height) / 2;
+                background: Theme.bg-card;
+                border-radius: 16px;
+                dl := VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+                    Text { text: "Engineering reference only"; font-size: 18px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                    Text {
+                        text: "AeroFast Pro calculates fastener dimensions, processes and checks from published standards and material data. Results are for reference: verify every value against the current ISO / ASME / SAE / AMS standard, the customer drawing and your process qualification before production. The author accepts no liability for parts made from these results.";
+                        font-size: 13px;
+                        color: Theme.text-main;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        Button2 { text: "I understand"; font-size: 13px; clicked => { root.disclaimer-ok(); } }
+                    }
                 }
             }
         }
+
+        ToastView { x: 24px; width: parent.width - 48px; y: parent.height - self.height - 80px; }
     }
-
-    ZoomHud {
-        x: parent.width - self.width - 12px;
-        y: parent.height - self.height - 24px;
-        hint => { root.zoom-hint(); }
-    }
-
-    CatalogDialog { width: parent.width; height: parent.height; }
-    PricingDialog { width: parent.width; height: parent.height; }
-    SettingsDialog { width: parent.width; height: parent.height; }
-    PickerSheet { width: parent.width; height: parent.height; }
-
-    if root.disclaimer-visible && !root.intro-visible: Rectangle {
-        background: #00000099;
-        TouchArea { }
-        Rectangle {
-            x: 24px;
-            width: parent.width - 48px;
-            height: dl.preferred-height;
-            y: (parent.height - self.height) / 2;
-            background: Theme.bg-card;
-            border-radius: 16px;
-            dl := VerticalLayout {
-                padding: 20px;
-                spacing: 12px;
-                Text { text: "Engineering reference only"; font-size: 18px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
-                Text {
-                    text: "AeroFast Pro calculates fastener dimensions, processes and checks from published standards and material data. Results are for reference: verify every value against the current ISO / ASME / SAE / AMS standard, the customer drawing and your process qualification before production. The author accepts no liability for parts made from these results.";
-                    font-size: 13px;
-                    color: Theme.text-main;
-                    wrap: word-wrap;
-                }
-                HorizontalLayout {
-                    alignment: end;
-                    Button2 { text: "I understand"; font-size: 13px; clicked => { root.disclaimer-ok(); } }
-                }
-            }
-        }
-    }
-
-    ToastView { x: 24px; width: parent.width - 48px; y: parent.height - self.height - 80px; }
 
     if root.intro-visible: Rectangle {
         background: #070B14;

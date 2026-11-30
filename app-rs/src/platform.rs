@@ -119,11 +119,20 @@ mod imp {
     use jni::sys::jint;
     use jni::{JNIEnv, JavaVM, NativeMethod};
 
+    use std::sync::atomic::{AtomicPtr, Ordering};
+
+    /// Global reference to AeroActivity. ndk-context holds the Application, which has none of the glue methods.
+    static ACTIVITY: AtomicPtr<std::ffi::c_void> = AtomicPtr::new(std::ptr::null_mut());
+
     fn with_activity<R>(f: impl FnOnce(&mut JNIEnv, &JObject) -> jni::errors::Result<R>) -> Option<R> {
         let ctx = ndk_context::android_context();
         let vm = unsafe { JavaVM::from_raw(ctx.vm().cast()) }.ok()?;
         let mut env = vm.attach_current_thread().ok()?;
-        let activity = unsafe { JObject::from_raw(ctx.context().cast()) };
+        let raw = ACTIVITY.load(Ordering::Acquire);
+        if raw.is_null() {
+            return None;
+        }
+        let activity = unsafe { JObject::from_raw(raw.cast()) };
         let r = f(&mut env, &activity);
         if env.exception_check().unwrap_or(false) {
             let _ = env.exception_describe();
@@ -320,7 +329,19 @@ mod imp {
     }
 
     /// Connects AeroActivity.onResult to Rust (the library is loaded by NativeActivity, not System.loadLibrary).
-    pub fn init() {
+    pub fn init(activity: *mut std::ffi::c_void) {
+        // Our own global reference, so the activity stays valid on every thread for the life of the app
+        let ctx = ndk_context::android_context();
+        if let Ok(vm) = unsafe { JavaVM::from_raw(ctx.vm().cast()) } {
+            if let Ok(env) = vm.attach_current_thread() {
+                let local = unsafe { JObject::from_raw(activity.cast()) };
+                if let Ok(g) = env.new_global_ref(&local) {
+                    ACTIVITY.store(g.as_obj().as_raw().cast(), Ordering::Release);
+                    std::mem::forget(g);
+                }
+                std::mem::forget(local);
+            }
+        }
         with_activity(|env, a| {
             let class = env.get_object_class(a)?;
             env.register_native_methods(

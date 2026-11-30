@@ -455,7 +455,8 @@ pub fn run(data_dir: std::path::PathBuf) -> Result<(), slint::PlatformError> {
 #[no_mangle]
 fn android_main(android_app: slint::android::AndroidApp) {
     let dir = android_app.internal_data_path().unwrap_or_else(|| std::path::PathBuf::from("/data/local/tmp/aerofast"));
+    let activity = android_app.activity_as_ptr();
     slint::android::init(android_app).expect("Slint Android backend");
-    platform::init();
+    platform::init(activity);
     run(dir).expect("AeroFast UI");
 }
