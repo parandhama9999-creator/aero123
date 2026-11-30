@@ -104,6 +104,9 @@ mod imp {
     pub fn pdf_page_count(_path: &Path) -> usize {
         0
     }
+    pub fn ocr_lines(_image: &[u8]) -> Result<Vec<String>, String> {
+        Err("on-phone text reading is only in the Android app".into())
+    }
     pub fn pdf_page_png(_path: &Path, _index: usize) -> Option<Vec<u8>> {
         None
     }
@@ -271,6 +274,32 @@ mod imp {
         .flatten()
     }
 
+    pub fn ocr_lines(image: &[u8]) -> Result<Vec<String>, String> {
+        let r = with_activity(|env, a| -> jni::errors::Result<Result<Vec<String>, String>> {
+            let arr = env.byte_array_from_slice(image)?;
+            let res = env.call_method(a, "ocrLines", "([B)[Ljava/lang/String;", &[(&arr).into()]);
+            if env.exception_check()? {
+                let ex = env.exception_occurred()?;
+                env.exception_clear()?;
+                let msg = env.call_method(&ex, "toString", "()Ljava/lang/String;", &[]).and_then(|m| m.l()).map(JString::from);
+                let text: String = match msg {
+                    Ok(js) => env.get_string(&js).map(|s| s.into()).unwrap_or_else(|_| "text recognition failed".into()),
+                    Err(_) => "text recognition failed".into(),
+                };
+                return Ok(Err(text));
+            }
+            let obj = jni::objects::JObjectArray::from(res?.l()?);
+            let n = env.get_array_length(&obj)?;
+            let mut out = Vec::new();
+            for i in 0..n {
+                let js = JString::from(env.get_object_array_element(&obj, i)?);
+                out.push(env.get_string(&js)?.into());
+            }
+            Ok(Ok(out))
+        });
+        r.unwrap_or_else(|| Err("text recognition failed".into()))
+    }
+
     extern "system" fn on_result<'a>(mut env: JNIEnv<'a>, _c: JClass<'a>, request: jint, kind: jint, text: JString<'a>, mime: JString<'a>, data: JByteArray<'a>) {
         let get = |env: &mut JNIEnv, js: &JString| -> Option<String> {
             if js.is_null() {
@@ -308,7 +337,7 @@ mod imp {
 
 #[cfg(target_os = "android")]
 pub use imp::init;
-pub use imp::{copy_text, decrypt, encrypt, open_url, pdf_page_count, pdf_page_png, set_landscape, share_files, share_text};
+pub use imp::{copy_text, decrypt, encrypt, open_url, ocr_lines, pdf_page_count, pdf_page_png, set_landscape, share_files, share_text};
 
 /// Voice dictation; the handler gets the text, or None if cancelled. Returns false when the phone has no recogniser.
 pub fn speech(prompt: &str, done: impl FnOnce(Option<String>) + 'static) -> bool {

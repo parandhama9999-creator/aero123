@@ -14,9 +14,10 @@ import { QualityScreen, Quality, QCardV, CheckItem, CheckPhase, PpapEl } from "q
 import { EightDScreen, EightD, ReportV } from "eightd.slint";
 import { MediaScreen, Media, MediaModelV } from "media.slint";
 import { CoPilotScreen, CoPilot, ChatMsgV, FactV } from "copilot.slint";
+import { ScannerScreen, Scanner, VolItem, OcrRow, Part3 } from "scanner.slint";
 import { ToolingScreen, Tooling, ToolItemV, StationV, WireChip, Warn } from "tooling.slint";
 
-export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn, Forging, HtStage, CycStage, CycleV, FStage, RouteV, Quality, QCardV, CheckItem, CheckPhase, PpapEl, EightD, ReportV, Media, MediaModelV, Settings, ModelRow, CoPilot, ChatMsgV, FactV }
+export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn, Forging, HtStage, CycStage, CycleV, FStage, RouteV, Quality, QCardV, CheckItem, CheckPhase, PpapEl, EightD, ReportV, Media, MediaModelV, Settings, ModelRow, CoPilot, ChatMsgV, FactV, Scanner, VolItem, OcrRow, Part3 }
 
 export global L10n {
     in-out property <[string]> tabs: ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Images & Video", "8. Quality"];
@@ -255,11 +256,6 @@ component ZoomHud inherits Rectangle {
     }
 }
 
-component Placeholder inherits Rectangle {
-    in property <string> title;
-    Text { text: root.title; color: Theme.text-muted; font-size: 14px; }
-}
-
 export component AppWindow inherits Window {
     in-out property <image> intro-frame;
     in-out property <bool> intro-visible: true;
@@ -291,7 +287,7 @@ export component AppWindow inherits Window {
                 if Shell.tab == 0: SizingScreen { width: parent.width; height: parent.height; }
                 if Shell.tab == 1: ToolingScreen { width: parent.width; height: parent.height; }
                 if Shell.tab == 2: ForgingScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 3: Placeholder { title: L10n.tabs[3]; }
+                if Shell.tab == 3: ScannerScreen { width: parent.width; height: parent.height; }
                 if Shell.tab == 4: CoPilotScreen { width: parent.width; height: parent.height; }
                 if Shell.tab == 5: EightDScreen { width: parent.width; height: parent.height; }
                 if Shell.tab == 6: MediaScreen { width: parent.width; height: parent.height; }

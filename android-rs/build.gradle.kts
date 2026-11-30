@@ -36,3 +36,8 @@ android {
     getByName("main") { jniLibs.directories.add(layout.buildDirectory.dir("rustJniLibs").get().asFile.path) }
   }
 }
+
+dependencies {
+  // On-phone text reading of drawings (the same ML Kit model the Kotlin app used)
+  implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+}

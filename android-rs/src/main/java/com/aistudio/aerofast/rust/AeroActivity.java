@@ -285,6 +285,21 @@ public class AeroActivity extends NativeActivity {
         }
     }
 
+    // --- On-phone OCR (ML Kit) ---
+
+    /** Text lines read from a PNG/JPEG image; blocks, so Rust calls it from a worker thread. */
+    public String[] ocrLines(byte[] image) throws Exception {
+        android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeByteArray(image, 0, image.length);
+        if (bmp == null) throw new IllegalArgumentException("unreadable image");
+        com.google.mlkit.vision.text.Text text = com.google.android.gms.tasks.Tasks.await(
+                com.google.mlkit.vision.text.TextRecognition.getClient(com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS)
+                        .process(com.google.mlkit.vision.common.InputImage.fromBitmap(bmp, 0)));
+        ArrayList<String> out = new ArrayList<>();
+        for (com.google.mlkit.vision.text.Text.TextBlock b : text.getTextBlocks())
+            for (com.google.mlkit.vision.text.Text.Line l : b.getLines()) out.add(l.getText());
+        return out.toArray(new String[0]);
+    }
+
     // --- MP4 ---
 
     public Mp4Writer newMp4Writer(String path, int width, int height, int fps, int bitRate) throws java.io.IOException {

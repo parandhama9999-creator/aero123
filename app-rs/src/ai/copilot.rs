@@ -3,7 +3,7 @@
 
 use super::offline::{self, ApprovedFact};
 use super::{gemini, AiConfig, AiProvider};
-use crate::fmt::{d, f as n, fg};
+use crate::fmt::{d, f as n};
 use aerofast_engine::calculation::FastenerCalculationResult;
 use aerofast_engine::catalog::MaterialInfo;
 use aerofast_engine::drawing_scan::{self, ExtractedFastenerSpec};
@@ -305,6 +305,5 @@ mod tests {
     fn ai_text_is_cleaned() {
         assert_eq!(clean_ai_text("<thought>x</thought>## Title\nUse $\\text{200 mm}$"), "Title\nUse 200 mm");
         assert_eq!(plain_markdown("* **Bold** item\n- _it_ here"), "• Bold item\n• it here");
-        let _ = fg(1.0, 0);
     }
 }

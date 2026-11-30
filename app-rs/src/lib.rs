@@ -37,6 +37,7 @@ pub struct App {
     pub eightd: RefCell<screens::eightd::Local>,
     pub media: RefCell<screens::media::Local>,
     pub copilot: RefCell<screens::copilot::Local>,
+    pub scanner: RefCell<screens::scanner::Local>,
     toast_timer: Timer,
     intro_timer: Timer,
 }
@@ -75,6 +76,7 @@ impl App {
             eightd: RefCell::new(Default::default()),
             media: RefCell::new(Default::default()),
             copilot: RefCell::new(Default::default()),
+            scanner: RefCell::new(Default::default()),
             toast_timer: Timer::default(),
             intro_timer: Timer::default(),
         });
@@ -89,6 +91,7 @@ impl App {
         screens::media::wire(&app);
         screens::settings::wire(&app);
         screens::copilot::wire(&app);
+        screens::scanner::wire(&app);
         app.apply_settings();
         app.recalc();
         Ok(app)
@@ -277,7 +280,7 @@ impl App {
     }
 
     fn on_pick(&self, key: &str, index: usize) {
-        if screens::sizing::on_pick(self, key, index) {
+        if screens::sizing::on_pick(self, key, index) || screens::scanner::on_pick(self, key, index) {
             return;
         }
         match key {
@@ -346,6 +349,7 @@ impl App {
             screens::eightd::refresh(self, &r);
             screens::media::refresh(self, &r);
             screens::copilot::refresh(self, &r);
+            screens::scanner::refresh(self, &r);
         }
     }
 
@@ -419,6 +423,9 @@ pub fn screenshot_setup(app: &AppRc, tab: i32, theme: i32, extra: &[String]) {
         if e == "8d" {
             app.ui.global::<EightD>().invoke_gen_active();
             app.ui.global::<EightD>().set_show_form(true);
+        }
+        if let Some(i) = e.strip_prefix("sample:") {
+            app.ui.global::<Scanner>().invoke_sample(i.parse().unwrap_or(0));
         }
         if e == "settings" {
             screens::settings::open(app);
