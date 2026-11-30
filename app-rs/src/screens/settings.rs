@@ -123,9 +123,10 @@ pub fn wire(app: &Rc<App>) {
             None => {
                 let res = app.state.borrow_mut().ai.save(&cfg);
                 app.save();
+                app.toast(if res.is_ok() { "AI settings saved" } else { "Key kept for this session only" });
                 s.set_status(match res {
                     Ok(()) => honest_status(&app),
-                    Err(e) => e,
+                    Err(e) => format!("{e}\n{}", honest_status(&app)),
                 }.into());
                 app.refresh();
             }

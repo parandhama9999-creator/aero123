@@ -81,6 +81,9 @@ pub struct AiPrefs {
     /// Images & Video tab: chosen Gemini media models
     pub image_model: String,
     pub video_model: String,
+    /// Keys the phone could not encrypt: kept in memory until the app closes, never written to storage
+    #[serde(skip)]
+    pub session_keys: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -108,7 +111,13 @@ impl AiPrefs {
             provider: p,
             base_url: nonblank(&self.base).unwrap_or_else(|| p.default_base_url().into()),
             model: nonblank(&self.model).unwrap_or_else(|| p.suggested_model().into()),
-            api_key: self.keys.get(p.name()).map(|c| crate::platform::decrypt(c).trim().to_string()).unwrap_or_default(),
+            api_key: self
+                .keys
+                .get(p.name())
+                .map(|c| crate::platform::decrypt(c).trim().to_string())
+                .filter(|k| !k.is_empty())
+                .or_else(|| self.session_keys.get(p.name()).cloned())
+                .unwrap_or_default(),
         }
     }
     pub fn load(&self) -> AiConfig {
@@ -121,6 +130,7 @@ impl AiPrefs {
         self.base.insert(n.clone(), cfg.base_url.trim().into());
         self.model.insert(n.clone(), cfg.model.trim().into());
         let key = cfg.api_key.trim();
+        self.session_keys.remove(&n);
         if key.is_empty() {
             self.keys.remove(&n);
             return Ok(());
@@ -129,8 +139,9 @@ impl AiPrefs {
         // Read it back: a key that cannot be decrypted would silently switch the AI off
         if enc.is_empty() || enc.starts_with("ERR:") || crate::platform::decrypt(&enc) != key {
             self.keys.remove(&n);
+            self.session_keys.insert(n, key.to_string());
             let why = enc.strip_prefix("ERR:").unwrap_or("the phone's Keystore did not return a usable value");
-            return Err(format!("⛔ The key could not be stored securely on this phone ({why}). Nothing was saved."));
+            return Err(format!("⚠️ The key could not be stored securely on this phone ({why}). It is used until you close the app, then you need to paste it again."));
         }
         self.keys.insert(n, enc);
         Ok(())
