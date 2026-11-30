@@ -284,28 +284,72 @@ export component AppWindow inherits Window {
             content := Rectangle {
                 vertical-stretch: 1;
                 clip: true;
-                Rectangle {
-                    transform-origin: { x: 0, y: 0 };
-                    transform-scale: Zoom.scale;
-                    x: Zoom.pan-x;
-                    y: Zoom.pan-y;
-                    width: parent.width;
-                    height: parent.height;
-                    if Shell.tab == 0: SizingScreen { width: parent.width; height: parent.height; }
-                    if Shell.tab == 1: ToolingScreen { width: parent.width; height: parent.height; }
-                    if Shell.tab == 2: ForgingScreen { width: parent.width; height: parent.height; }
-                    if Shell.tab == 3: ScannerScreen { width: parent.width; height: parent.height; }
-                    if Shell.tab == 4: CoPilotScreen { width: parent.width; height: parent.height; }
-                    if Shell.tab == 5: EightDScreen { width: parent.width; height: parent.height; }
-                    if Shell.tab == 6: MediaScreen { width: parent.width; height: parent.height; }
-                    if Shell.tab == 7: QualityScreen { width: parent.width; height: parent.height; }
+                // Keeps the zoomed page covering the view: it can move by at most (scale − 1) × size
+                function clamp-x(v: length) -> length { return max(content.width * (1 - Zoom.scale), min(0px, v)); }
+                function clamp-y(v: length) -> length { return max(content.height * (1 - Zoom.scale), min(0px, v)); }
+                // Zooming out (pinch or the − button) pulls the page back into view
+                property <float> zoom-scale: Zoom.scale;
+                changed zoom-scale => {
+                    Zoom.pan-x = clamp-x(Zoom.pan-x);
+                    Zoom.pan-y = clamp-y(Zoom.pan-y);
                 }
+                // One-finger drag moves the page only while zoomed; taps still reach the buttons underneath
+                pan := SwipeGestureHandler {
+                    enabled: Zoom.scale > 1.05;
+                    handle-swipe-left: true;
+                    handle-swipe-right: true;
+                    handle-swipe-up: true;
+                    handle-swipe-down: true;
+                    property <bool> dragging;
+                    property <length> start-x;
+                    property <length> start-y;
+                    moved => {
+                        if (!self.dragging) {
+                            self.dragging = true;
+                            self.start-x = Zoom.pan-x;
+                            self.start-y = Zoom.pan-y;
+                        }
+                        Zoom.pan-x = clamp-x(self.start-x + self.current-position.x - self.pressed-position.x);
+                        Zoom.pan-y = clamp-y(self.start-y + self.current-position.y - self.pressed-position.y);
+                    }
+                    swiped => { self.dragging = false; }
+                    cancelled => { self.dragging = false; }
+                    Rectangle {
+                        transform-origin: { x: 0, y: 0 };
+                        transform-scale: Zoom.scale;
+                        x: Zoom.pan-x;
+                        y: Zoom.pan-y;
+                        width: parent.width;
+                        height: parent.height;
+                        if Shell.tab == 0: SizingScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 1: ToolingScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 2: ForgingScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 3: ScannerScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 4: CoPilotScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 5: EightDScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 6: MediaScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 7: QualityScreen { width: parent.width; height: parent.height; }
+                    }
+                }
+                // Pinch zooms around the fingers (the point under them stays put)
                 pinch := ScaleRotateGestureHandler {
                     property <float> start-scale;
-                    started => { self.start-scale = Zoom.scale; }
+                    property <length> start-x;
+                    property <length> start-y;
+                    started => {
+                        self.start-scale = Zoom.scale;
+                        self.start-x = Zoom.pan-x;
+                        self.start-y = Zoom.pan-y;
+                    }
                     updated => {
                         Zoom.scale = max(1.0, min(3.5, self.start-scale * self.scale));
-                        if (Zoom.scale <= 1.0) { Zoom.pan-x = 0; Zoom.pan-y = 0; }
+                        if (Zoom.scale <= 1.0) {
+                            Zoom.pan-x = 0;
+                            Zoom.pan-y = 0;
+                        } else {
+                            Zoom.pan-x = clamp-x(self.center.x - (self.center.x - self.start-x) * Zoom.scale / self.start-scale);
+                            Zoom.pan-y = clamp-y(self.center.y - (self.center.y - self.start-y) * Zoom.scale / self.start-scale);
+                        }
                     }
                 }
             }
