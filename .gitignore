@@ -23,3 +23,6 @@ app/src/main/jniLibs/
 app-rs/target/
 app-rs/.aerofast-data/
 android-rs/build/
+
+# Personal Claude Code settings
+.claude/settings.local.json
