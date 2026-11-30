@@ -1172,6 +1172,16 @@ pub fn wire(app: &std::rc::Rc<App>) {
         }
         redraw(&app);
     });
+    on!(on_export_dxf, |app| {
+        if let Some(r) = app.result() {
+            crate::reports::share_dxf(&app, &r);
+        }
+    });
+    on!(on_export_report, |app| {
+        if let Some(r) = app.result() {
+            crate::reports::share_inspection(&app, &r);
+        }
+    });
     on!(on_copy_spec, |app| {
         if let Some(r) = app.result() {
             let spec = format!(

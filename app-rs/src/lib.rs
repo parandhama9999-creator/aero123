@@ -10,6 +10,7 @@ pub mod l10n;
 pub mod materials;
 pub mod migrate;
 pub mod platform;
+pub mod reports;
 pub mod screens;
 pub mod state;
 
