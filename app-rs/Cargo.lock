@@ -29,6 +29,7 @@ name = "aerofast-app"
 version = "0.1.0"
 dependencies = [
  "aerofast-engine",
+ "miniz_oxide 0.8.9",
  "png 0.17.16",
  "serde",
  "serde_json",

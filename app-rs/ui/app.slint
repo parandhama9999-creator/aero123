@@ -11,9 +11,10 @@ import { PricingDialog, Pricing } from "pricing.slint";
 import { ForgingScreen, Forging, HtStage, CycStage, CycleV, FStage, RouteV } from "forging.slint";
 import { QualityScreen, Quality, QCardV, CheckItem, CheckPhase, PpapEl } from "quality.slint";
 import { EightDScreen, EightD, ReportV } from "eightd.slint";
+import { MediaScreen, Media, MediaModelV } from "media.slint";
 import { ToolingScreen, Tooling, ToolItemV, StationV, WireChip, Warn } from "tooling.slint";
 
-export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn, Forging, HtStage, CycStage, CycleV, FStage, RouteV, Quality, QCardV, CheckItem, CheckPhase, PpapEl, EightD, ReportV }
+export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn, Forging, HtStage, CycStage, CycleV, FStage, RouteV, Quality, QCardV, CheckItem, CheckPhase, PpapEl, EightD, ReportV, Media, MediaModelV }
 
 export global L10n {
     in-out property <[string]> tabs: ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Images & Video", "8. Quality"];
@@ -291,7 +292,7 @@ export component AppWindow inherits Window {
                 if Shell.tab == 3: Placeholder { title: L10n.tabs[3]; }
                 if Shell.tab == 4: Placeholder { title: L10n.tabs[4]; }
                 if Shell.tab == 5: EightDScreen { width: parent.width; height: parent.height; }
-                if Shell.tab == 6: Placeholder { title: L10n.tabs[6]; }
+                if Shell.tab == 6: MediaScreen { width: parent.width; height: parent.height; }
                 if Shell.tab == 7: QualityScreen { width: parent.width; height: parent.height; }
             }
             pinch := ScaleRotateGestureHandler {

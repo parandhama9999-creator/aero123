@@ -1,6 +1,7 @@
 //! AeroFast Pro: the whole Android app in Rust. Slint draws the screens; the calculation engine is `aerofast-engine`.
 
 pub mod draw;
+pub mod export;
 pub mod fmt;
 pub mod intro;
 pub mod l10n;
@@ -31,6 +32,7 @@ pub struct App {
     pub forging: RefCell<screens::forging::Local>,
     pub quality: RefCell<screens::quality::Local>,
     pub eightd: RefCell<screens::eightd::Local>,
+    pub media: RefCell<screens::media::Local>,
     toast_timer: Timer,
     intro_timer: Timer,
 }
@@ -56,6 +58,7 @@ impl App {
             forging: RefCell::new(Default::default()),
             quality: RefCell::new(Default::default()),
             eightd: RefCell::new(Default::default()),
+            media: RefCell::new(Default::default()),
             toast_timer: Timer::default(),
             intro_timer: Timer::default(),
         });
@@ -66,9 +69,15 @@ impl App {
         screens::forging::wire(&app);
         screens::quality::wire(&app);
         screens::eightd::wire(&app);
+        screens::media::wire(&app);
         app.apply_settings();
         app.recalc();
         Ok(app)
+    }
+
+    /// Folder for files made to share (drawings, videos).
+    pub fn cache_dir(&self) -> std::path::PathBuf {
+        self.store.dir().join("cache").join("drawings")
     }
 
     pub fn save(&self) {
@@ -309,6 +318,7 @@ impl App {
             screens::forging::refresh(self, &r);
             screens::quality::refresh(self, &r);
             screens::eightd::refresh(self, &r);
+            screens::media::refresh(self, &r);
         }
     }
 
@@ -349,6 +359,15 @@ pub mod platform {
     pub fn set_landscape(_on: bool) {}
     pub fn copy_text(_text: &str) {}
     pub fn share_text(_subject: &str, _text: &str) {}
+    pub fn share_files(_files: &[std::path::PathBuf], _mime: &str, _subject: &str) {}
+    /// Heading animation to MP4 (Android's hardware encoder; not on the desktop build).
+    pub fn encode_heading_mp4(
+        _plan: &aerofast_engine::heading::HeadingPlan,
+        _label: &str,
+        _out: &std::path::Path,
+    ) -> Result<std::path::PathBuf, String> {
+        Err("the video encoder is not available in this build".into())
+    }
 }
 
 /// For the screenshot tool: open a tab in a theme, with optional extra steps ("picker:<key>").

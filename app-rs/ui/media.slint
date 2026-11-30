@@ -1,0 +1,182 @@
+// Tab 7, Images & Video: exact drawings (PNG / PDF), the heading animation (MP4), optional AI illustrations.
+
+import { Theme, Icons } from "theme.slint";
+import { Button2 } from "widgets.slint";
+import { ScrollView, ProgressIndicator, TextEdit } from "std-widgets.slint";
+
+export struct MediaModelV { id: string, label: string }
+
+export global Media {
+    in property <string> part;
+    in property <image> preview;
+    in property <bool> has-preview;
+    in property <bool> busy;
+    in property <string> error;
+    // Animation
+    in property <bool> has-plan;
+    in property <image> frame;
+    in-out property <bool> playing: true;
+    in property <float> progress: -1;
+    in property <string> anim-error;
+    in-out property <length> anim-w;
+    // AI
+    in property <int> ai-state; // 0 offline only, 1 no key, 2 ready
+    in property <[MediaModelV]> image-models;
+    in property <[MediaModelV]> video-models;
+    in property <string> image-model;
+    in property <string> video-model;
+    in-out property <string> image-prompt;
+    in-out property <string> video-prompt;
+    in property <bool> ai-busy;
+    in property <string> status;
+    in property <bool> status-error;
+    in property <image> ai-image;
+    in property <bool> has-ai-image;
+    in property <bool> has-ai-video;
+    callback share-png();
+    callback share-pdf();
+    callback play-toggled();
+    callback save-mp4();
+    callback load-models();
+    callback pick-image-model(string);
+    callback pick-video-model(string);
+    callback gen-image();
+    callback gen-video();
+    callback share-ai-image();
+    callback share-ai-video();
+}
+
+component MCard inherits Rectangle {
+    in property <string> title;
+    in property <color> accent;
+    background: Theme.bg-card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    height: lay.preferred-height;
+    lay := VerticalLayout {
+        padding: 12px;
+        spacing: 6px;
+        Text { text: root.title; font-size: 11px; font-weight: 900; color: root.accent; wrap: word-wrap; }
+        @children
+    }
+}
+
+component Note inherits Text {
+    font-size: 10px;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component Act inherits Button2 {
+    filled: true;
+    font-size: 12px;
+}
+
+component ModelList inherits VerticalLayout {
+    in property <[MediaModelV]> models;
+    in property <string> selected;
+    callback picked(string);
+    height: self.preferred-height;
+    spacing: 4px;
+    for m in root.models: Rectangle {
+        property <bool> sel: m.id == root.selected;
+        border-radius: 8px;
+        background: sel ? Theme.accent : Theme.bg-elevated;
+        height: mt.preferred-height + 16px;
+        mt := Text { x: 8px; width: parent.width - 16px; text: m.label + "  (" + m.id + ")"; font-size: 10px; font-family: Theme.mono; color: parent.sel ? white : Theme.text-main; wrap: word-wrap; }
+        TouchArea { clicked => { root.picked(m.id); } }
+    }
+}
+
+export component MediaScreen inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        width: root.visible-width;
+        height: self.preferred-height;
+        padding: 12px;
+        spacing: 10px;
+        Text { text: "IMAGES & VIDEO"; font-size: 14px; font-weight: 900; color: Theme.accent; }
+        Text { text: Media.part; font-size: 11px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+
+        MCard {
+            title: "1. EXACT DRAWINGS — from the app's calculation (offline)";
+            accent: #2E7D32;
+            Note { text: "Progression, finished part and every station's tool section, drawn from the calculated dimensions. Share as images or as one A4 PDF with the tooling sheet and production report."; }
+            if Media.has-preview: Image {
+                source: Media.preview;
+                height: self.width * 750 / 1200;
+                image-fit: contain;
+            }
+            HorizontalLayout {
+                height: self.preferred-height;
+                spacing: 8px;
+                Act { horizontal-stretch: 1; text: "Share images (PNG)"; enabled: !Media.busy; clicked => { Media.share-png(); } }
+                Act { horizontal-stretch: 1; text: "Share PDF"; enabled: !Media.busy; clicked => { Media.share-pdf(); } }
+            }
+            if Media.busy: ProgressIndicator { indeterminate: true; height: 4px; }
+            if Media.error != "": Text { text: "⛔ " + Media.error; font-size: 10px; color: Theme.red; wrap: word-wrap; }
+        }
+
+        MCard {
+            title: "2. HEADING ANIMATION — every blow, offline MP4";
+            accent: #2E7D32;
+            if !Media.has-plan: Text { text: "No heading sequence for this part."; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
+            if Media.has-plan: VerticalLayout {
+                height: self.preferred-height;
+                spacing: 6px;
+                Note { text: "Each key shape is a station from the app; the metal between stations is interpolated by volume, not simulated."; }
+                Rectangle {
+                    height: 420px;
+                    background: #0F172A;
+                    changed width => { Media.anim-w = self.width; }
+                    init => { Media.anim-w = self.width; }
+                    Image { source: Media.frame; width: parent.width; height: parent.height; image-fit: fill; }
+                }
+                HorizontalLayout {
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    Act { horizontal-stretch: 1; text: Media.playing ? "Pause" : "Play"; clicked => { Media.playing = !Media.playing; Media.play-toggled(); } }
+                    Act { horizontal-stretch: 1.4; text: "Save MP4 & share"; enabled: Media.progress < 0; clicked => { Media.save-mp4(); } }
+                }
+                if Media.progress >= 0: VerticalLayout {
+                    height: self.preferred-height;
+                    spacing: 2px;
+                    ProgressIndicator { progress: Media.progress; height: 4px; }
+                    Note { text: "Encoding " + Math.floor(Media.progress * 100) + " %"; }
+                }
+                if Media.anim-error != "": Text { text: "⛔ " + Media.anim-error; font-size: 10px; color: Theme.red; wrap: word-wrap; }
+            }
+        }
+
+        MCard {
+            title: "3. AI IMAGE & VIDEO — online, your Gemini key";
+            accent: Theme.accent2;
+            Text { text: "⚠ AI illustration — NOT to scale. The picture is invented by the AI model from the text; threads, hex and socket can be wrong. Use it for catalogues and presentations, never for engineering. Each image or video is billed to your Gemini key; video models may need a paid plan."; font-size: 10px; font-weight: 700; color: Theme.red; wrap: word-wrap; }
+            if Media.ai-state == 0: Text { text: "Offline only is ON in Settings, so nothing is sent online. Turn it off to use AI images and video."; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
+            if Media.ai-state == 1: Text { text: "No Gemini key saved. Add one in Settings (Google AI Studio key) to use AI images and video."; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
+            if Media.ai-state == 2: VerticalLayout {
+                height: self.preferred-height;
+                spacing: 6px;
+                Act { text: Media.image-models.length == 0 && Media.video-models.length == 0 ? "Load models from your key" : "Reload models"; enabled: !Media.ai-busy; clicked => { Media.load-models(); } }
+                Text { text: "AI IMAGE"; font-size: 11px; font-weight: 900; color: Theme.text-main; }
+                ModelList { models: Media.image-models; selected: Media.image-model; picked(id) => { Media.pick-image-model(id); } }
+                Text { text: "Image prompt"; font-size: 10px; color: Theme.text-muted; }
+                TextEdit { text <=> Media.image-prompt; font-size: 11px; height: 110px; wrap: word-wrap; }
+                Act { text: "Generate image"; enabled: !Media.ai-busy && Media.image-model != ""; clicked => { Media.gen-image(); } }
+                if Media.has-ai-image: Image { source: Media.ai-image; height: min(420px, self.width * Media.ai-image.height / max(1, Media.ai-image.width)); image-fit: contain; }
+                if Media.has-ai-image: Act { text: "Share AI image"; clicked => { Media.share-ai-image(); } }
+                Text { text: "AI VIDEO"; font-size: 11px; font-weight: 900; color: Theme.text-main; }
+                if Media.video-models.length == 0 && Media.image-models.length > 0: Note { text: "Your key lists no video (Veo) model."; }
+                ModelList { models: Media.video-models; selected: Media.video-model; picked(id) => { Media.pick-video-model(id); } }
+                Text { text: "Video prompt"; font-size: 10px; color: Theme.text-muted; }
+                TextEdit { text <=> Media.video-prompt; font-size: 11px; height: 110px; wrap: word-wrap; }
+                Act { text: "Generate video (takes minutes)"; enabled: !Media.ai-busy && Media.video-model != ""; clicked => { Media.gen-video(); } }
+                if Media.has-ai-video: Act { text: "Share AI video"; clicked => { Media.share-ai-video(); } }
+                if Media.ai-busy: ProgressIndicator { indeterminate: true; height: 4px; }
+                if Media.status != "": Text { text: Media.status; font-size: 10px; color: Media.status-error ? Theme.red : Theme.text-muted; wrap: word-wrap; }
+            }
+        }
+    }
+}
