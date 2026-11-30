@@ -3,6 +3,7 @@
 
 pub mod gemini;
 pub mod http;
+pub mod offline;
 pub mod question;
 
 use serde::{Deserialize, Serialize};
