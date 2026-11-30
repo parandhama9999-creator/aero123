@@ -8,13 +8,14 @@ import { SizingScreen, Sizing, Line, PyIssue, WireRow, Triple3, Stat3 } from "si
 import { Kv, PickItem } from "widgets.slint";
 import { CatalogDialog, Catalog, CatItem, PresetItem } from "catalog.slint";
 import { PricingDialog, Pricing } from "pricing.slint";
+import { SettingsDialog, Settings, ModelRow } from "settings.slint";
 import { ForgingScreen, Forging, HtStage, CycStage, CycleV, FStage, RouteV } from "forging.slint";
 import { QualityScreen, Quality, QCardV, CheckItem, CheckPhase, PpapEl } from "quality.slint";
 import { EightDScreen, EightD, ReportV } from "eightd.slint";
 import { MediaScreen, Media, MediaModelV } from "media.slint";
 import { ToolingScreen, Tooling, ToolItemV, StationV, WireChip, Warn } from "tooling.slint";
 
-export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn, Forging, HtStage, CycStage, CycleV, FStage, RouteV, Quality, QCardV, CheckItem, CheckPhase, PpapEl, EightD, ReportV, Media, MediaModelV }
+export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn, Forging, HtStage, CycStage, CycleV, FStage, RouteV, Quality, QCardV, CheckItem, CheckPhase, PpapEl, EightD, ReportV, Media, MediaModelV, Settings, ModelRow }
 
 export global L10n {
     in-out property <[string]> tabs: ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Images & Video", "8. Quality"];
@@ -314,6 +315,7 @@ export component AppWindow inherits Window {
 
     CatalogDialog { width: parent.width; height: parent.height; }
     PricingDialog { width: parent.width; height: parent.height; }
+    SettingsDialog { width: parent.width; height: parent.height; }
     PickerSheet { width: parent.width; height: parent.height; }
 
     if root.disclaimer-visible && !root.intro-visible: Rectangle {

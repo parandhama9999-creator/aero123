@@ -119,6 +119,8 @@ pub struct AppState {
     pub preset_keys: Vec<String>,
     /// Quality tab: PSW header and customer-specific requirements
     pub quality: QualityPrefs,
+    /// AI provider, addresses, models and keys (keys encrypted with the phone's Keystore)
+    pub ai: crate::ai::AiPrefs,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -173,6 +175,7 @@ impl Default for AppState {
             custom_materials: Vec::new(),
             preset_keys: Vec::new(),
             quality: QualityPrefs::default(),
+            ai: Default::default(),
         }
     }
 }

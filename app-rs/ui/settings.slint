@@ -1,0 +1,176 @@
+// Settings behind the Key button: AI provider, address, model and key, offline only, and the app language.
+
+import { Theme, Icons } from "theme.slint";
+import { Toggle } from "widgets.slint";
+import { LineEdit, ScrollView } from "std-widgets.slint";
+
+export struct ModelRow { id: string, free: bool }
+
+export global Settings {
+    in-out property <bool> open;
+    in property <[string]> providers;
+    in property <int> provider;
+    in property <string> note;
+    in-out property <bool> offline-only;
+    in-out property <string> base-url;
+    in-out property <string> model;
+    in-out property <string> key;
+    in property <string> key-label;
+    in property <bool> is-gemini: true;
+    in property <[ModelRow]> models;
+    in property <bool> loading;
+    in property <string> status;
+    in property <string> language-title;
+    in property <[string]> languages;
+    in property <int> language;
+    callback provider-chosen(int);
+    callback offline-toggled(bool);
+    callback load-models();
+    callback save();
+    callback remove-key();
+    callback language-chosen(int);
+}
+
+component Pill inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+    border-radius: 6px;
+    background: selected ? Theme.accent : Theme.bg-elevated;
+    border-width: 1px;
+    border-color: selected ? Theme.accent : Theme.border;
+    width: pt.preferred-width + 16px;
+    height: pt.preferred-height + 12px;
+    pt := Text { text: root.text; font-size: 10px; font-weight: 700; color: root.selected ? white : Theme.text-main; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+// Wraps pills onto rows of up to n items (Slint has no flow layout).
+component PillRows inherits VerticalLayout {
+    in property <[string]> items;
+    in property <int> selected;
+    in property <int> per-row: 2;
+    callback chosen(int);
+    height: self.preferred-height;
+    spacing: 4px;
+    for r in Math.ceil(root.items.length / root.per-row): HorizontalLayout {
+        spacing: 4px;
+        alignment: start;
+        for c in root.per-row: Pill {
+            visible: r * root.per-row + c < root.items.length;
+            text: r * root.per-row + c < root.items.length ? root.items[r * root.per-row + c] : "";
+            selected: r * root.per-row + c == root.selected;
+            clicked => { root.chosen(r * root.per-row + c); }
+        }
+    }
+}
+
+export component SettingsDialog inherits Rectangle {
+    visible: Settings.open;
+    background: #00000099;
+    TouchArea { clicked => { Settings.open = false; } }
+    Rectangle {
+        x: 16px;
+        width: parent.width - 32px;
+        y: max(16px, (parent.height - self.height) / 2);
+        height: min(parent.height - 32px, dl.preferred-height);
+        background: Theme.bg-card;
+        border-radius: 16px;
+        border-width: 1px;
+        border-color: Theme.border;
+        TouchArea { }
+        ScrollView {
+            content-width: self.visible-width;
+            content-height: dl.preferred-height;
+            dl := VerticalLayout {
+                width: parent.visible-width;
+                height: self.preferred-height;
+                padding: 18px;
+                spacing: 8px;
+                HorizontalLayout {
+                    height: self.preferred-height;
+                    spacing: 6px;
+                    Image { source: Icons.key; colorize: Theme.accent2; width: 22px; height: 22px; }
+                    Text { text: "AI PROVIDER & KEYS"; font-size: 13px; font-weight: 900; color: Theme.text-main; vertical-alignment: center; horizontal-stretch: 1; }
+                    Image { source: Icons.close; colorize: Theme.text-muted; width: 24px; height: 24px; TouchArea { clicked => { Settings.open = false; } } }
+                }
+                PillRows { items: Settings.providers; selected: Settings.provider; per-row: 2; chosen(i) => { Settings.provider-chosen(i); } }
+                Text { text: Settings.note; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
+                HorizontalLayout {
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        Text { text: "Offline only"; font-size: 12px; font-weight: 700; color: Theme.text-main; }
+                        Text { text: "Never use the internet: providers are switched off."; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                    }
+                    Toggle { text: ""; checked <=> Settings.offline-only; toggled(v) => { Settings.offline-toggled(v); } }
+                }
+                if !Settings.is-gemini: VerticalLayout {
+                    height: self.preferred-height;
+                    spacing: 6px;
+                    Text { text: "Base address"; font-size: 10px; color: Theme.text-muted; }
+                    LineEdit { text <=> Settings.base-url; input-type: InputType.text; font-size: 12px; }
+                    Text { text: "Model"; font-size: 10px; color: Theme.text-muted; }
+                    HorizontalLayout {
+                        height: self.preferred-height;
+                        spacing: 6px;
+                        LineEdit { horizontal-stretch: 1; text <=> Settings.model; input-type: InputType.text; font-size: 12px; }
+                        Rectangle {
+                            width: lm.preferred-width + 20px;
+                            border-radius: 8px;
+                            background: Theme.accent2;
+                            opacity: Settings.loading ? 0.5 : 1;
+                            lm := Text { text: Settings.loading ? "…" : "Load models"; font-size: 10px; font-weight: 700; color: white; }
+                            TouchArea { enabled: !Settings.loading; clicked => { Settings.load-models(); } }
+                        }
+                    }
+                    if Settings.models.length > 0: ScrollView {
+                        height: min(180px, ml.preferred-height);
+                        content-width: self.visible-width;
+                        content-height: ml.preferred-height;
+                        ml := VerticalLayout {
+                            width: parent.visible-width;
+                            height: self.preferred-height;
+                            for m in Settings.models: Text {
+                                text: (m.free ? "FREE  " : "") + m.id;
+                                font-size: 11px;
+                                font-weight: m.id == Settings.model ? 900 : 400;
+                                color: m.free ? Theme.accent : Theme.text-main;
+                                wrap: word-wrap;
+                                height: self.preferred-height + 8px;
+                                vertical-alignment: center;
+                                TouchArea { clicked => { Settings.model = m.id; } }
+                            }
+                        }
+                    }
+                }
+                Text { text: Settings.key-label; font-size: 10px; color: Theme.text-muted; }
+                LineEdit { text <=> Settings.key; input-type: InputType.password; font-size: 12px; }
+                Text { text: "Your questions, and drawings sent to the scanner, go to the provider you choose. Keys are stored encrypted on this phone only."; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                Text { text: Settings.status; font-size: 10px; font-weight: 700; color: Theme.accent; wrap: word-wrap; }
+                HorizontalLayout {
+                    height: 38px;
+                    spacing: 8px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: 8px;
+                        background: Theme.accent;
+                        Text { text: "Save & use"; font-size: 11px; font-weight: 700; color: white; }
+                        TouchArea { clicked => { Settings.save(); } }
+                    }
+                    Rectangle {
+                        width: rk.preferred-width + 24px;
+                        border-radius: 8px;
+                        background: Theme.red;
+                        rk := Text { text: "Remove key"; font-size: 11px; font-weight: 700; color: white; }
+                        TouchArea { clicked => { Settings.remove-key(); } }
+                    }
+                }
+                Rectangle { height: 6px; }
+                Text { text: Settings.language-title; font-size: 11px; font-weight: 900; color: Theme.text-main; wrap: word-wrap; }
+                PillRows { items: Settings.languages; selected: Settings.language; per-row: 3; chosen(i) => { Settings.language-chosen(i); } }
+            }
+        }
+    }
+}

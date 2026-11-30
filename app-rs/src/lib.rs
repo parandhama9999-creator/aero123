@@ -1,5 +1,6 @@
 //! AeroFast Pro: the whole Android app in Rust. Slint draws the screens; the calculation engine is `aerofast-engine`.
 
+pub mod ai;
 pub mod draw;
 pub mod export;
 pub mod fmt;
@@ -40,6 +41,17 @@ pub struct App {
 
 pub type AppRc = Rc<App>;
 
+thread_local! {
+    static CURRENT: RefCell<std::rc::Weak<App>> = RefCell::new(std::rc::Weak::new());
+}
+
+/// Runs f with the running app (UI thread only); does nothing once the app is gone.
+pub fn with_app(f: impl FnOnce(&App)) {
+    if let Some(app) = CURRENT.with(|c| c.borrow().upgrade()) {
+        f(&app);
+    }
+}
+
 fn sv(v: Vec<SharedString>) -> ModelRc<SharedString> {
     ModelRc::new(VecModel::from(v))
 }
@@ -63,6 +75,7 @@ impl App {
             toast_timer: Timer::default(),
             intro_timer: Timer::default(),
         });
+        CURRENT.with(|c| *c.borrow_mut() = Rc::downgrade(&app));
         app.wire();
         screens::sizing::wire(&app);
         screens::catalog::wire(&app);
@@ -71,6 +84,7 @@ impl App {
         screens::quality::wire(&app);
         screens::eightd::wire(&app);
         screens::media::wire(&app);
+        screens::settings::wire(&app);
         app.apply_settings();
         app.recalc();
         Ok(app)
@@ -96,6 +110,13 @@ impl App {
                 ui.global::<Toast>().set_visible(false);
             }
         });
+    }
+
+    /// Saves and re-applies theme, font and language.
+    pub fn changed_settings(&self) {
+        self.save();
+        self.apply_settings();
+        self.refresh();
     }
 
     fn apply_settings(&self) {
@@ -216,7 +237,7 @@ impl App {
         let me = Rc::downgrade(self);
         shell.on_open_settings(move || {
             if let Some(app) = me.upgrade() {
-                app.toast("Settings: coming in the next step of the port");
+                screens::settings::open(&app);
             }
         });
 
@@ -393,6 +414,9 @@ pub fn screenshot_setup(app: &AppRc, tab: i32, theme: i32, extra: &[String]) {
         if e == "8d" {
             app.ui.global::<EightD>().invoke_gen_active();
             app.ui.global::<EightD>().set_show_form(true);
+        }
+        if e == "settings" {
+            screens::settings::open(app);
         }
         if e == "3d" {
             app.ui.global::<Sizing>().set_view_3d(true);
