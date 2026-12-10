@@ -299,10 +299,4 @@ public class AeroActivity extends NativeActivity {
             for (com.google.mlkit.vision.text.Text.Line l : b.getLines()) out.add(l.getText());
         return out.toArray(new String[0]);
     }
-
-    // --- MP4 ---
-
-    public Mp4Writer newMp4Writer(String path, int width, int height, int fps, int bitRate) throws java.io.IOException {
-        return new Mp4Writer(path, width, height, fps, bitRate);
-    }
 }

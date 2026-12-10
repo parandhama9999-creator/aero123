@@ -13,16 +13,16 @@ pub const LANGUAGES: &[(&str, &str, &str)] = &[
 ];
 
 /// Tab titles per language, in LANGUAGES order.
-pub const TABS: [[&str; 8]; 9] = [
-    ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Images & Video", "8. Quality"],
-    ["1. आकार निर्धारण", "2. टूलिंग", "3. ऊष्मा व फोर्जिंग", "4. एआई स्कैनर", "5. एआई सह-पायलट", "6. 8डी एनपीडी इंजन", "7. चित्र और वीडियो", "8. गुणवत्ता"],
-    ["1. పరిమాణం", "2. టూలింగ్", "3. వేడి & ఫోర్జింగ్", "4. AI స్కానర్", "5. AI కో-పైలట్", "6. 8D ఇంజిన్", "7. చిత్రాలు & వీడియో", "8. నాణ్యత"],
-    ["1. Dimensionado", "2. Utillaje", "3. TT y Forja", "4. Escáner IA", "5. Co-Piloto IA", "6. Motor NPD 8D", "7. Imágenes y vídeo", "8. Calidad"],
-    ["1. Bemaßung", "2. Werkzeuge", "3. WB & Schmieden", "4. KI-Scanner", "5. KI-Co-Pilot", "6. 8D NPD-System", "7. Bilder & Video", "8. Qualität"],
-    ["1. Dimensionnement", "2. Outillage", "3. TT & Forgeage", "4. Scanner IA", "5. Co-Pilote IA", "6. Moteur 8D NPD", "7. Images & vidéo", "8. Qualité"],
-    ["1. Размеры", "2. Оснастка", "3. ТО и Ковка", "4. ИИ Сканер", "5. ИИ Ко-Пилот", "6. 8D NPD Модуль", "7. Изображения и видео", "8. Качество"],
-    ["1. 尺寸规格", "2. 模具", "3. 热处理与锻造", "4. AI扫描仪", "5. AI副驾驶", "6. 8D研发引擎", "7. 图片与视频", "8. 质量"],
-    ["1. サイジング", "2. 金型", "3. 熱処理・鍛造", "4. AIスキャナー", "5. AI副操縦士", "6. 8D NPD エンジン", "7. 画像と動画", "8. 品質"],
+pub const TABS: [[&str; 7]; 9] = [
+    ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Quality"],
+    ["1. आकार निर्धारण", "2. टूलिंग", "3. ऊष्मा व फोर्जिंग", "4. एआई स्कैनर", "5. एआई सह-पायलट", "6. 8डी एनपीडी इंजन", "7. गुणवत्ता"],
+    ["1. పరిమాణం", "2. టూలింగ్", "3. వేడి & ఫోర్జింగ్", "4. AI స్కానర్", "5. AI కో-పైలట్", "6. 8D ఇంజిన్", "7. నాణ్యత"],
+    ["1. Dimensionado", "2. Utillaje", "3. TT y Forja", "4. Escáner IA", "5. Co-Piloto IA", "6. Motor NPD 8D", "7. Calidad"],
+    ["1. Bemaßung", "2. Werkzeuge", "3. WB & Schmieden", "4. KI-Scanner", "5. KI-Co-Pilot", "6. 8D NPD-System", "7. Qualität"],
+    ["1. Dimensionnement", "2. Outillage", "3. TT & Forgeage", "4. Scanner IA", "5. Co-Pilote IA", "6. Moteur 8D NPD", "7. Qualité"],
+    ["1. Размеры", "2. Оснастка", "3. ТО и Ковка", "4. ИИ Сканер", "5. ИИ Ко-Пилот", "6. 8D NPD Модуль", "7. Качество"],
+    ["1. 尺寸规格", "2. 模具", "3. 热处理与锻造", "4. AI扫描仪", "5. AI副驾驶", "6. 8D研发引擎", "7. 质量"],
+    ["1. サイジング", "2. 金型", "3. 熱処理・鍛造", "4. AIスキャナー", "5. AI副操縦士", "6. 8D NPD エンジン", "7. 品質"],
 ];
 
 /// Looked-up strings: key, then one value per language.

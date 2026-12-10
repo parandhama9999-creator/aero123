@@ -1,7 +1,6 @@
-//! What only the phone can do: share sheet, clipboard, orientation, speech, file picker, camera, Keystore, MP4.
+//! What only the phone can do: share sheet, clipboard, orientation, speech, file picker, camera, Keystore, PDF pages, text reading.
 //! On Android these call the small Java glue (AeroActivity) through JNI; on the desktop they do nothing or say so.
 
-use aerofast_engine::heading::HeadingPlan;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -37,43 +36,6 @@ pub fn deliver(request: i32, outcome: Outcome) {
     }
 }
 
-pub const MP4_WIDTH: u32 = 720;
-pub const MP4_HEIGHT: u32 = 960;
-pub const MP4_FPS: u32 = 24;
-
-/// BT.601 limited-range planes of a straight RGBA frame; chroma from the top-left pixel of each 2 × 2 block.
-pub fn rgba_to_yuv420(rgba: &[u8], w: usize, h: usize) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
-    let mut y = vec![0u8; w * h];
-    let mut u = vec![0u8; (w / 2) * (h / 2)];
-    let mut v = vec![0u8; (w / 2) * (h / 2)];
-    for row in 0..h {
-        for col in 0..w {
-            let p = (row * w + col) * 4;
-            let (r, g, b) = (rgba[p] as i32, rgba[p + 1] as i32, rgba[p + 2] as i32);
-            y[row * w + col] = ((((66 * r + 129 * g + 25 * b + 128) >> 8) + 16).clamp(0, 255)) as u8;
-            if row % 2 == 0 && col % 2 == 0 && row / 2 < h / 2 && col / 2 < w / 2 {
-                let i = (row / 2) * (w / 2) + col / 2;
-                u[i] = ((((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128).clamp(0, 255)) as u8;
-                v[i] = ((((112 * r - 94 * g - 18 * b + 128) >> 8) + 128).clamp(0, 255)) as u8;
-            }
-        }
-    }
-    (y, u, v)
-}
-
-/// Frames in the video (the animation's duration at MP4_FPS).
-pub fn mp4_frame_count(plan: &HeadingPlan) -> usize {
-    (aerofast_engine::heading_animation::duration_sec(plan) * MP4_FPS as f64) as usize
-}
-
-/// Draws frame i of the heading video as straight RGBA.
-pub fn mp4_frame(plan: &HeadingPlan, label: &str, i: usize) -> Vec<u8> {
-    let mut cv = crate::draw::Canvas::new(MP4_WIDTH, MP4_HEIGHT);
-    let fr = aerofast_engine::heading_animation::frame_at(plan, i as f64 / MP4_FPS as f64);
-    crate::screens::media::draw_frame(&mut cv, plan, &fr, 30.0, label);
-    cv.to_rgba()
-}
-
 #[cfg(not(target_os = "android"))]
 mod imp {
     use super::*;
@@ -97,9 +59,6 @@ mod imp {
     }
     pub fn decrypt(stored: &str) -> String {
         stored.strip_prefix("plain:").unwrap_or("").to_string()
-    }
-    pub fn encode_mp4(_plan: &HeadingPlan, _label: &str, _out: &Path, _progress: &dyn Fn(f32)) -> Result<PathBuf, String> {
-        Err("the video encoder is only in the Android app".into())
     }
     pub fn pdf_page_count(_path: &Path) -> usize {
         0
@@ -218,48 +177,6 @@ mod imp {
     }
     pub fn decrypt(stored: &str) -> String {
         string_call("decrypt", stored)
-    }
-
-    pub fn encode_mp4(plan: &HeadingPlan, label: &str, out: &Path, progress: &dyn Fn(f32)) -> Result<PathBuf, String> {
-        let frames = mp4_frame_count(plan);
-        let res = with_activity(|env, a| -> jni::errors::Result<Result<(), String>> {
-            let p = s(env, &out.to_string_lossy())?;
-            let w = env.call_method(
-                a,
-                "newMp4Writer",
-                "(Ljava/lang/String;IIII)Lcom/aistudio/aerofast/rust/Mp4Writer;",
-                &[(&p).into(), JValue::Int(MP4_WIDTH as i32), JValue::Int(MP4_HEIGHT as i32), JValue::Int(MP4_FPS as i32), JValue::Int(3_000_000)],
-            );
-            let writer = match w.and_then(|v| v.l()) {
-                Ok(o) => o,
-                Err(_) => return Ok(Err("the phone's H.264 encoder could not be opened".into())),
-            };
-            for i in 0..frames {
-                let rgba = mp4_frame(plan, label, i);
-                let (y, u, v) = rgba_to_yuv420(&rgba, MP4_WIDTH as usize, MP4_HEIGHT as usize);
-                let pts = i as i64 * 1_000_000 / MP4_FPS as i64;
-                env.with_local_frame(8, |env| -> jni::errors::Result<()> {
-                    let (jy, ju, jv) = (env.byte_array_from_slice(&y)?, env.byte_array_from_slice(&u)?, env.byte_array_from_slice(&v)?);
-                    env.call_method(&writer, "frame", "([B[B[BJ)V", &[(&jy).into(), (&ju).into(), (&jv).into(), JValue::Long(pts)])?;
-                    Ok(())
-                })
-                .ok();
-                if env.exception_check().unwrap_or(false) {
-                    let _ = env.exception_clear();
-                    let _ = env.call_method(&writer, "release", "()V", &[]);
-                    return Ok(Err("the encoder rejected a frame".into()));
-                }
-                progress((i + 1) as f32 / (frames + 1) as f32);
-            }
-            let pts = frames as i64 * 1_000_000 / MP4_FPS as i64;
-            env.call_method(&writer, "finish", "(J)V", &[JValue::Long(pts)])?;
-            Ok(Ok(()))
-        });
-        match res {
-            Some(Ok(())) => Ok(out.to_path_buf()),
-            Some(Err(e)) => Err(e),
-            None => Err("the encoder stopped with an error".into()),
-        }
     }
 
     pub fn pdf_page_count(path: &Path) -> usize {
@@ -385,46 +302,4 @@ pub fn pick_file(mimes: &[&str], done: impl FnOnce(Outcome) + 'static) {
 pub fn take_photo(done: impl FnOnce(Outcome) + 'static) {
     let id = register(Box::new(done));
     imp::take_photo(id);
-}
-
-/// Writes the heading video on a worker thread; progress and the result come back on the UI thread.
-pub fn encode_heading_mp4(
-    plan: HeadingPlan,
-    label: String,
-    out: PathBuf,
-    progress: impl Fn(f32) + Send + Clone + 'static,
-    done: impl FnOnce(Result<PathBuf, String>) + Send + 'static,
-) {
-    std::thread::spawn(move || {
-        let p = progress.clone();
-        let report = move |f: f32| {
-            let p = p.clone();
-            let _ = slint::invoke_from_event_loop(move || p(f));
-        };
-        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| imp::encode_mp4(&plan, &label, &out, &report)))
-            .unwrap_or_else(|_| Err("the encoder stopped with an error".into()));
-        let _ = slint::invoke_from_event_loop(move || done(res));
-    });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn yuv_matches_bt601() {
-        // White, black, red pixels in a 2 × 2 frame (plus one more)
-        let rgba = [255, 255, 255, 255, 0, 0, 0, 255, 255, 0, 0, 255, 0, 0, 255, 255];
-        let (y, u, v) = rgba_to_yuv420(&rgba, 2, 2);
-        assert_eq!(y, vec![235, 16, 82, 41]);
-        assert_eq!((u[0], v[0]), (128, 128));
-    }
-
-    #[test]
-    fn video_frames_render() {
-        let r = crate::state::AppState::default().calculate();
-        let plan = r.heading_plan.as_ref().unwrap();
-        assert!(mp4_frame_count(plan) > 24);
-        assert_eq!(mp4_frame(plan, "x", 30).len(), (MP4_WIDTH * MP4_HEIGHT * 4) as usize);
-    }
 }

@@ -1,4 +1,4 @@
-// The app window: top bar, the eight tabs, the intro, the first-launch disclaimer, the zoom controls and the
+// The app window: top bar, the seven tabs, the intro, the first-launch disclaimer, the zoom controls and the
 // shared picker sheet.
 
 import { Theme, ThemeMode, Icons } from "theme.slint";
@@ -12,15 +12,14 @@ import { SettingsDialog, Settings, ModelRow } from "settings.slint";
 import { ForgingScreen, Forging, HtStage, CycStage, CycleV, FStage, RouteV } from "forging.slint";
 import { QualityScreen, Quality, QCardV, CheckItem, CheckPhase, PpapEl } from "quality.slint";
 import { EightDScreen, EightD, ReportV } from "eightd.slint";
-import { MediaScreen, Media } from "media.slint";
 import { CoPilotScreen, CoPilot, ChatMsgV, FactV } from "copilot.slint";
 import { ScannerScreen, Scanner, VolItem, OcrRow, Part3 } from "scanner.slint";
 import { ToolingScreen, Tooling, ToolItemV, StationV, WireChip, Warn } from "tooling.slint";
 
-export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn, Forging, HtStage, CycStage, CycleV, FStage, RouteV, Quality, QCardV, CheckItem, CheckPhase, PpapEl, EightD, ReportV, Media, Settings, ModelRow, CoPilot, ChatMsgV, FactV, Scanner, VolItem, OcrRow, Part3 }
+export { Theme, ThemeMode, Icons, Picker, Toast, Sizing, Line, PyIssue, WireRow, Triple3, Stat3, Kv, PickItem, Catalog, CatItem, PresetItem, Pricing, Tooling, ToolItemV, StationV, WireChip, Warn, Forging, HtStage, CycStage, CycleV, FStage, RouteV, Quality, QCardV, CheckItem, CheckPhase, PpapEl, EightD, ReportV, Settings, ModelRow, CoPilot, ChatMsgV, FactV, Scanner, VolItem, OcrRow, Part3 }
 
 export global L10n {
-    in-out property <[string]> tabs: ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Images & Video", "8. Quality"];
+    in-out property <[string]> tabs: ["1. Sizing", "2. Tooling", "3. HT & Forging", "4. AI Scanner", "5. AI Co-Pilot", "6. 8D NPD Engine", "7. Quality"];
     in-out property <string> subtitle: "Thread Master • ISO 898-1";
     in-out property <string> theme: "Theme";
     in-out property <string> font: "Font";
@@ -185,7 +184,7 @@ component NavBar inherits Rectangle {
                     padding-right: 8px;
                     spacing: 5px;
                     Image {
-                        source: i == 0 ? Icons.tune : i == 1 ? Icons.build : i == 2 ? Icons.fireplace : i == 3 ? Icons.camera : i == 4 ? Icons.smart-toy : i == 5 ? Icons.engineering : i == 6 ? Icons.photo-library : Icons.verified;
+                        source: i == 0 ? Icons.tune : i == 1 ? Icons.build : i == 2 ? Icons.fireplace : i == 3 ? Icons.camera : i == 4 ? Icons.smart-toy : i == 5 ? Icons.engineering : Icons.verified;
                         colorize: on ? white : Theme.text-muted;
                         width: 14px;
                         height: 14px;
@@ -354,8 +353,7 @@ export component AppWindow inherits Window {
                         if Shell.tab == 3: ScannerScreen { width: parent.width; height: parent.height; }
                         if Shell.tab == 4: CoPilotScreen { width: parent.width; height: parent.height; }
                         if Shell.tab == 5: EightDScreen { width: parent.width; height: parent.height; }
-                        if Shell.tab == 6: MediaScreen { width: parent.width; height: parent.height; }
-                        if Shell.tab == 7: QualityScreen { width: parent.width; height: parent.height; }
+                        if Shell.tab == 6: QualityScreen { width: parent.width; height: parent.height; }
                     }
                 }
                 // Pinch zooms around the fingers (the point under them stays put)

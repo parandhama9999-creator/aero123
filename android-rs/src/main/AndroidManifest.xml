@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The app is Rust (libaerofast_app.so). AeroActivity (a NativeActivity) and FilesProvider are the small Java glue for
-     what Android offers to Java only: activity results, the share sheet, the clipboard, the Keystore and the video encoder. -->
+     what Android offers to Java only: activity results, the share sheet, the clipboard and the Keystore. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />

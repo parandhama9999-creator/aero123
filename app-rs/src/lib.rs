@@ -3,7 +3,6 @@
 pub mod ai;
 pub mod attach;
 pub mod draw;
-pub mod export;
 pub mod fmt;
 pub mod intro;
 pub mod l10n;
@@ -36,7 +35,6 @@ pub struct App {
     pub forging: RefCell<screens::forging::Local>,
     pub quality: RefCell<screens::quality::Local>,
     pub eightd: RefCell<screens::eightd::Local>,
-    pub media: RefCell<screens::media::Local>,
     pub copilot: RefCell<screens::copilot::Local>,
     pub scanner: RefCell<screens::scanner::Local>,
     toast_timer: Timer,
@@ -77,7 +75,6 @@ impl App {
             forging: RefCell::new(Default::default()),
             quality: RefCell::new(Default::default()),
             eightd: RefCell::new(Default::default()),
-            media: RefCell::new(Default::default()),
             copilot: RefCell::new(Default::default()),
             scanner: RefCell::new(Default::default()),
             toast_timer: Timer::default(),
@@ -92,7 +89,6 @@ impl App {
         screens::forging::wire(&app);
         screens::quality::wire(&app);
         screens::eightd::wire(&app);
-        screens::media::wire(&app);
         screens::settings::wire(&app);
         screens::copilot::wire(&app);
         screens::scanner::wire(&app);
@@ -352,7 +348,7 @@ impl App {
 
     /// Redraws one tab if its content is out of date.
     fn refresh_tab(&self, tab: i32) {
-        let bit = 1u8 << (tab.clamp(0, 7) as u8);
+        let bit = 1u8 << (tab.clamp(0, 6) as u8);
         if self.stale.get() & bit == 0 {
             return;
         }
@@ -365,7 +361,6 @@ impl App {
             3 => screens::scanner::refresh(self, &r),
             4 => screens::copilot::refresh(self, &r),
             5 => screens::eightd::refresh(self, &r),
-            6 => screens::media::refresh(self, &r),
             _ => screens::quality::refresh(self, &r),
         }
     }
@@ -374,9 +369,6 @@ impl App {
     pub fn show_tab(&self, tab: i32) {
         self.refresh_tab(tab);
         self.ui.global::<Shell>().set_tab(tab);
-        if tab == 6 {
-            screens::media::resume(self);
-        }
     }
 
     /// Plays the intro, drawn frame by frame at the window's own resolution.

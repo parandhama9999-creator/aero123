@@ -1,4 +1,4 @@
-//! Tab 8, Quality systems for the current part.
+//! Tab 7, Quality systems for the current part.
 
 use crate::draw::{Canvas, Rgba};
 use crate::fmt::{d, f, num};
