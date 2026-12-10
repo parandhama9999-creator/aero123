@@ -319,7 +319,11 @@ impl Store {
     pub fn load(&self) -> AppState {
         let path = self.dir.join(STATE_FILE);
         let mut st = match std::fs::read_to_string(&path) {
-            Ok(s) => serde_json::from_str::<AppState>(&s).unwrap_or_default(),
+            Ok(s) => serde_json::from_str::<AppState>(&s).unwrap_or_else(|_| {
+                // Keep the unreadable file instead of overwriting it with defaults on the next save
+                let _ = std::fs::copy(&path, self.dir.join(format!("{STATE_FILE}.unreadable")));
+                AppState::default()
+            }),
             // First start of this version: take over what the previous app saved on this phone
             Err(_) => crate::migrate::from_shared_prefs(&self.dir).unwrap_or_default(),
         };

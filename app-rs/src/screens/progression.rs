@@ -45,7 +45,7 @@ pub fn station_code(st: &HeadingStation, route: HeaderRoute) -> String {
 }
 
 pub fn station_feature_label(st: &HeadingStation) -> String {
-    let top = st.segments.last().expect("station has segments");
+    let Some(top) = st.segments.last() else { return String::new() };
     match top.shape {
         SectionShape::HEX | SectionShape::TWELVE_POINT => format!("s {}", fmt(top.d_bottom_mm, 2)),
         SectionShape::SQUARE => format!("□ {}", fmt(top.d_bottom_mm, 2)),
@@ -117,6 +117,10 @@ fn path_of(pts: &[(f32, f32)], close: bool) -> Option<Path> {
 #[allow(clippy::too_many_arguments)]
 fn draw_station(cv: &mut Canvas, st: &HeadingStation, cx: f32, base_y: f32, scale: f32, column: f32, break_idx: Option<usize>, break_mm: f64, is_final: bool, ko_band: f32) {
     let segs = &st.segments;
+    // A station without sections (an unreadable scan) has nothing to draw
+    if segs.is_empty() {
+        return;
+    }
     let drawn_h: Vec<f32> = segs.iter().enumerate().map(|(j, s)| ((s.height_mm - if Some(j) == break_idx { break_mm } else { 0.0 }) * scale as f64) as f32).collect();
     let mut bottoms = vec![0f32; segs.len()];
     let mut y = base_y;

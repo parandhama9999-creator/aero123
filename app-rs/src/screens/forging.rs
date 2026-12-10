@@ -199,7 +199,7 @@ pub fn refresh(app: &App, r: &FastenerCalculationResult) {
                     .unwrap_or_default()
                     .into(),
             );
-            let cyc = soft_anneal::spheroidize(&r.material, CHARGES[lo.charge], r.wire_dia_mm);
+            let cyc = soft_anneal::spheroidize(&r.material, CHARGES[lo.charge.min(CHARGES.len() - 1)], r.wire_dia_mm);
             f.set_charge(lo.charge as i32);
             match (&cyc, spec.in_house_anneal_needed) {
                 (Some(c), true) => {
@@ -391,12 +391,12 @@ pub fn refresh(app: &App, r: &FastenerCalculationResult) {
     f.set_hard_actions(fl[sel].2.clone().into());
 
     // Customer spec feasibility
-    let target = HRCS[lo.hrc_sel];
+    let target = HRCS[lo.hrc_sel.min(HRCS.len() - 1)];
     let mat = &r.material;
     let max_hrc = max_catalogue_hrc(mat);
     let reach = max_hrc.map(|h| format!("up to {} HRC", hrc_text(h))).unwrap_or_else(|| format!("below the HRC scale ({})", mat.heat_treatment_spec.target_hardness_hrc));
     let mut alts: Vec<(String, f64)> = all_materials.iter().filter_map(|m| max_catalogue_hrc(m).map(|h| (m.name.clone(), h))).filter(|(_, h)| *h >= target as f64).collect();
-    alts.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap());
+    alts.sort_by(|a, b| a.1.total_cmp(&b.1));
     let alternatives = {
         let s: Vec<String> = alts.iter().take(3).map(|(n, h)| format!("{n} ({} HRC)", hrc_text(*h))).collect();
         if s.is_empty() { "no catalogue alloy reaches it".to_string() } else { s.join(", ") }
@@ -423,21 +423,21 @@ pub fn wire(app: &Rc<App>) {
     let me = Rc::downgrade(app);
     f.on_charge_chosen(move |i| {
         if let Some(app) = me.upgrade() {
-            app.forging.borrow_mut().charge = i as usize;
+            app.forging.borrow_mut().charge = i.max(0) as usize;
             app.refresh();
         }
     });
     let me = Rc::downgrade(app);
     f.on_hard_chosen(move |i| {
         if let Some(app) = me.upgrade() {
-            app.forging.borrow_mut().hard_sel = i as usize;
+            app.forging.borrow_mut().hard_sel = i.max(0) as usize;
             app.refresh();
         }
     });
     let me = Rc::downgrade(app);
     f.on_hrc_chosen(move |i| {
         if let Some(app) = me.upgrade() {
-            app.forging.borrow_mut().hrc_sel = i as usize;
+            app.forging.borrow_mut().hrc_sel = i.max(0) as usize;
             app.refresh();
         }
     });

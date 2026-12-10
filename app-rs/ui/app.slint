@@ -280,7 +280,23 @@ export component AppWindow inherits Window {
     changed dark-theme => { Palette.color-scheme = root.dark-theme ? ColorScheme.dark : ColorScheme.light; }
 
     // When the keyboard closes, the text box lets go of focus so its cursor and handle disappear
-    focus-sink := FocusScope { x: 0; y: 0; width: 0px; height: 0px; }
+    // Also where key presses land when no text box is focused: Back closes the open window before leaving the app
+    forward-focus: focus-sink;
+    focus-sink := FocusScope {
+        x: 0;
+        y: 0;
+        width: 0px;
+        height: 0px;
+        key-pressed(e) => {
+            if (e.text != Key.Back) { return reject; }
+            if (Picker.open) { Picker.open = false; return accept; }
+            if (CoPilot.knowledge-open) { CoPilot.knowledge-open = false; return accept; }
+            if (Settings.open) { Settings.open = false; return accept; }
+            if (Catalog.open) { Catalog.open = false; return accept; }
+            if (Pricing.open) { Pricing.open = false; return accept; }
+            return reject;
+        }
+    }
     changed keyboard-overlap => {
         if (root.keyboard-overlap == 0) { focus-sink.focus(); }
     }

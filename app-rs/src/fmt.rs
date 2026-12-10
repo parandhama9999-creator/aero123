@@ -53,8 +53,13 @@ pub fn length_label(inch: bool, mm: f64) -> String {
 }
 
 /// Kotlin's toDoubleOrNull on user input.
+/// A typed number. A single decimal comma ("5,8", from keyboards set to a comma locale) reads as a point.
 pub fn num(s: &str) -> Option<f64> {
-    aerofast_engine::jfmt::to_double_or_null(s.trim())
+    let t = s.trim();
+    if t.matches(',').count() == 1 && !t.contains('.') {
+        return aerofast_engine::jfmt::to_double_or_null(&t.replace(',', "."));
+    }
+    aerofast_engine::jfmt::to_double_or_null(t)
 }
 
 #[cfg(test)]
@@ -65,6 +70,9 @@ mod tests {
         assert_eq!(gi(1234567), "1,234,567");
         assert_eq!(gi(999), "999");
         assert_eq!(trim_zeros(1.50), "1.5");
+        assert_eq!(num(" 5,8 "), Some(5.8));
+        assert_eq!(num("5.8"), Some(5.8));
+        assert_eq!(num("1,2,3"), None);
         assert_eq!(length_label(true, 31.75), "1-1/4\" (31.8 mm)");
         assert_eq!(length_label(false, 60.0), "60 mm");
         assert_eq!(d(1.5), "1.5");

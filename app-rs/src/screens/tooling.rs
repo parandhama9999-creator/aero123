@@ -237,8 +237,8 @@ pub fn refresh(app: &App, r: &FastenerCalculationResult) {
     lo.auto = auto;
     let mut cands: Vec<f64> = [-1.0, -0.5, 0.0, 0.5, 1.0].iter().map(|d| ((auto + d) / 0.05).round() * 0.05).collect();
     cands.extend(raw_material::suggested_diameters(r.blank_target_dia, auto));
-    let mut cands: Vec<f64> = cands.into_iter().filter(|w| *w > 1.0).map(|w| (w * 100.0).round() / 100.0).collect();
-    cands.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let mut cands: Vec<f64> = cands.into_iter().filter(|w| w.is_finite() && *w > 1.0).map(|w| (w * 100.0).round() / 100.0).collect();
+    cands.sort_by(|a, b| a.total_cmp(b));
     cands.dedup();
     let current = chosen.unwrap_or(r.wire_dia_mm);
     let chips = cands

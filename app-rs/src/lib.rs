@@ -41,6 +41,8 @@ pub struct App {
     pub scanner: RefCell<screens::scanner::Local>,
     toast_timer: Timer,
     intro_timer: Timer,
+    /// Tabs whose content is out of date (bit per tab); a tab is redrawn when it is shown
+    stale: std::cell::Cell<u8>,
 }
 
 pub type AppRc = Rc<App>;
@@ -80,6 +82,7 @@ impl App {
             scanner: RefCell::new(Default::default()),
             toast_timer: Timer::default(),
             intro_timer: Timer::default(),
+            stale: std::cell::Cell::new(0xFF),
         });
         CURRENT.with(|c| *c.borrow_mut() = Rc::downgrade(&app));
         app.wire();
@@ -185,7 +188,7 @@ impl App {
         let me = Rc::downgrade(self);
         shell.on_tab_selected(move |i| {
             if let Some(app) = me.upgrade() {
-                app.ui.global::<Shell>().set_tab(i);
+                app.show_tab(i);
             }
         });
         let me = Rc::downgrade(self);
@@ -342,15 +345,37 @@ impl App {
 
     /// Puts the current result on every screen (no recalculation).
     pub fn refresh(&self) {
-        if let Some(r) = self.result() {
-            screens::sizing::refresh(self, &r);
-            screens::tooling::refresh(self, &r);
-            screens::forging::refresh(self, &r);
-            screens::quality::refresh(self, &r);
-            screens::eightd::refresh(self, &r);
-            screens::media::refresh(self, &r);
-            screens::copilot::refresh(self, &r);
-            screens::scanner::refresh(self, &r);
+        // Every tab is now out of date; only the one on screen is redrawn now, the others when they are opened
+        self.stale.set(0xFF);
+        self.refresh_tab(self.ui.global::<Shell>().get_tab());
+    }
+
+    /// Redraws one tab if its content is out of date.
+    fn refresh_tab(&self, tab: i32) {
+        let bit = 1u8 << (tab.clamp(0, 7) as u8);
+        if self.stale.get() & bit == 0 {
+            return;
+        }
+        let Some(r) = self.result() else { return };
+        self.stale.set(self.stale.get() & !bit);
+        match tab {
+            0 => screens::sizing::refresh(self, &r),
+            1 => screens::tooling::refresh(self, &r),
+            2 => screens::forging::refresh(self, &r),
+            3 => screens::scanner::refresh(self, &r),
+            4 => screens::copilot::refresh(self, &r),
+            5 => screens::eightd::refresh(self, &r),
+            6 => screens::media::refresh(self, &r),
+            _ => screens::quality::refresh(self, &r),
+        }
+    }
+
+    /// Switches to a tab, bringing its content up to date first.
+    pub fn show_tab(&self, tab: i32) {
+        self.refresh_tab(tab);
+        self.ui.global::<Shell>().set_tab(tab);
+        if tab == 6 {
+            screens::media::resume(self);
         }
     }
 
@@ -391,7 +416,7 @@ impl App {
 pub fn screenshot_setup(app: &AppRc, tab: i32, theme: i32, extra: &[String]) {
     app.state.borrow_mut().disclaimer_ok = true;
     app.ui.set_disclaimer_visible(false);
-    app.ui.global::<Shell>().set_tab(tab);
+    app.show_tab(tab);
     if (0..5).contains(&theme) {
         app.state.borrow_mut().theme_mode = THEME_MODES[theme as usize].0.into();
         app.apply_settings();

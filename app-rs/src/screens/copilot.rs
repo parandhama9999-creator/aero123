@@ -8,7 +8,7 @@ use crate::fmt::{d, fg};
 use crate::l10n::{self, LANGUAGES};
 use crate::platform::Outcome;
 use crate::state::ChatMessage;
-use crate::{App, ChatMsgV, CoPilot, FactV, Shell};
+use crate::{App, ChatMsgV, CoPilot, FactV};
 use aerofast_engine::calculation::FastenerCalculationResult;
 use aerofast_engine::drawing_scan;
 use image::RgbaImage;
@@ -360,7 +360,7 @@ pub fn wire(app: &Rc<App>) {
         }
     });
     on!(on_open_scanner, |app| {
-        app.ui.global::<Shell>().set_tab(3);
+        app.show_tab(3);
     });
     on!(on_mic, |app| {
         let weak = Rc::downgrade(&app);

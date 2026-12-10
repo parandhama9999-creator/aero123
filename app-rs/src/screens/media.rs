@@ -195,9 +195,24 @@ pub fn refresh(app: &App, r: &FastenerCalculationResult) {
     render_frame(app, r);
 }
 
+/// Starts the animation clock (when the tab is shown); it stops itself once the tab is left.
+pub fn resume(app: &App) {
+    let lo = app.media.borrow();
+    if !lo.timer.running() {
+        lo.timer.start(TimerMode::Repeated, Duration::from_millis(33), || crate::with_app(tick));
+    }
+}
+
 /// Runs the animation clock while the tab is open and playing.
 fn tick(app: &App) {
     let shown = app.ui.global::<crate::Shell>().get_tab() == 6;
+    if !shown {
+        // No wake-ups while another tab is open
+        let mut lo = app.media.borrow_mut();
+        lo.timer.stop();
+        lo.last_tick = None;
+        return;
+    }
     let playing = app.ui.global::<Media>().get_playing();
     let now = Instant::now();
     let Some(r) = app.result() else { return };
@@ -438,12 +453,6 @@ fn wire_ai(app: &Rc<App>) {
 pub fn wire(app: &Rc<App>) {
     wire_ai(app);
     let m = app.ui.global::<Media>();
-    let me = Rc::downgrade(app);
-    app.media.borrow().timer.start(TimerMode::Repeated, Duration::from_millis(33), move || {
-        if let Some(app) = me.upgrade() {
-            tick(&app);
-        }
-    });
     let me = Rc::downgrade(app);
     m.on_share_png(move || {
         let Some(app) = me.upgrade() else { return };

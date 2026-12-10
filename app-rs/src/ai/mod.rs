@@ -84,6 +84,9 @@ pub struct AiPrefs {
     /// Keys the phone could not encrypt: kept in memory until the app closes, never written to storage
     #[serde(skip)]
     pub session_keys: BTreeMap<String, String>,
+    /// Decrypted keys by cipher text, so the Keystore is asked once rather than on every screen refresh
+    #[serde(skip)]
+    plain: std::cell::RefCell<BTreeMap<String, String>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -114,7 +117,7 @@ impl AiPrefs {
             api_key: self
                 .keys
                 .get(p.name())
-                .map(|c| crate::platform::decrypt(c).trim().to_string())
+                .map(|c| self.plain.borrow_mut().entry(c.clone()).or_insert_with(|| crate::platform::decrypt(c).trim().to_string()).clone())
                 .filter(|k| !k.is_empty())
                 .or_else(|| self.session_keys.get(p.name()).cloned())
                 .unwrap_or_default(),

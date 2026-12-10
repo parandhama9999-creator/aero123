@@ -7,7 +7,7 @@ use crate::draw::{Align, Canvas, Font, Rgba};
 use crate::fmt::{d, f, fg};
 use crate::l10n;
 use crate::platform::Outcome;
-use crate::{App, Kv, OcrRow, Part3, PyIssue, Scanner, Shell, VolItem};
+use crate::{App, Kv, OcrRow, Part3, PyIssue, Scanner, VolItem};
 use aerofast_engine::calculation::{self, CalcInput, FastenerCalculationResult};
 use aerofast_engine::catalog::{self, METRIC_SIZES};
 use aerofast_engine::drawing_scan::{self, DetectedDimension, ExtractedFastenerSpec};
@@ -931,7 +931,7 @@ fn apply(app: &App, spec: &ExtractedFastenerSpec) {
         st.standard = poka_yoke::default_standard(spec.fastener_type, spec.unit_system).name().into();
         st.last_scanned_blueprint = Some(format!("{} ({}, M{}mm)", spec.fastener_type.label(), spec.material_key, d(spec.nominal_dia_mm)));
     }
-    app.ui.global::<Shell>().set_tab(0);
+    app.show_tab(0);
     app.changed();
 }
 
@@ -1093,7 +1093,7 @@ pub fn wire(app: &Rc<App>) {
         app.toast("Dimensions copied");
     });
     on!(on_ask_copilot, |app| {
-        app.ui.global::<Shell>().set_tab(4);
+        app.show_tab(4);
     });
     on!(on_apply, |app| {
         let Some(spec) = app.state.borrow().scanned_spec.clone() else { return };
