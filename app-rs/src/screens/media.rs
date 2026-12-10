@@ -1,4 +1,4 @@
-//! Tab 7, Images & Video: exact drawings to share, the heading animation, and the AI illustration card.
+//! Tab 7, Images & Video: exact drawings to share and the heading animation.
 
 use crate::draw::{polygon_path, Align, Canvas, Font, TextRun};
 use crate::export;
@@ -15,15 +15,11 @@ use std::time::{Duration, Instant};
 
 #[derive(Default)]
 pub struct Local {
-    /// Part the preview and the prompts were made for
+    /// Part the preview was made for
     shown_for: String,
     t: f64,
     last_tick: Option<Instant>,
     timer: Timer,
-    image_models: Vec<crate::ai::media::MediaModel>,
-    video_models: Vec<crate::ai::media::MediaModel>,
-    ai_image: Option<std::path::PathBuf>,
-    ai_video: Option<std::path::PathBuf>,
 }
 
 mod colors {
@@ -135,27 +131,6 @@ fn plan_of(r: &FastenerCalculationResult) -> Option<&HeadingPlan> {
     r.heading_plan.as_ref().filter(|p| p.stations.len() >= 2)
 }
 
-pub fn image_prompt(r: &FastenerCalculationResult) -> String {
-    let ft = r.fastener_type.label();
-    let short = ft.split(" (").next().unwrap_or(ft).split(" - ").next().unwrap_or(ft);
-    format!(
-        "Studio product photograph of a single {short}, {} thread, {} mm long, {} steel, {} finish, lying on a neutral grey background, soft light, sharp focus, realistic industrial fastener",
-        r.thread_label,
-        f(r.length_mm, 0),
-        r.material.name,
-        r.coating.label()
-    )
-}
-
-pub fn video_prompt(r: &FastenerCalculationResult) -> String {
-    let ft = r.fastener_type.label();
-    let short = ft.split(" (").next().unwrap_or(ft).split(" - ").next().unwrap_or(ft);
-    format!(
-        "Short realistic industrial video: a multi-station cold heading machine forms steel wire into a {short} ({}), close-up of the dies and the finished part dropping out, factory lighting",
-        r.thread_label
-    )
-}
-
 /// Draws the current animation frame at the player's size.
 fn render_frame(app: &App, r: &FastenerCalculationResult) {
     let m = app.ui.global::<Media>();
@@ -186,12 +161,9 @@ pub fn refresh(app: &App, r: &FastenerCalculationResult) {
             }
             None => m.set_has_preview(false),
         }
-        m.set_image_prompt(image_prompt(r).into());
-        m.set_video_prompt(video_prompt(r).into());
         app.media.borrow_mut().t = 0.0;
     }
     m.set_has_plan(plan_of(r).is_some());
-    show_ai(app);
     render_frame(app, r);
 }
 
@@ -240,218 +212,7 @@ fn share_files(app: &App, files: Result<Vec<std::path::PathBuf>, String>, mime: 
     }
 }
 
-/// The AI card: offline-only, no key, or ready with the models and results.
-fn show_ai(app: &App) {
-    use crate::{Media, MediaModelV};
-    let m = app.ui.global::<Media>();
-    let (offline, key) = {
-        let st = app.state.borrow();
-        (st.ai.offline_only, st.ai.gemini_key())
-    };
-    m.set_ai_state(if offline { 0 } else if key.trim().is_empty() { 1 } else { 2 });
-    let lo = app.media.borrow();
-    let rows = |v: &[crate::ai::media::MediaModel]| slint::ModelRc::new(slint::VecModel::from(v.iter().map(|x| MediaModelV { id: x.id.clone().into(), label: x.display_name.clone().into() }).collect::<Vec<_>>()));
-    m.set_image_models(rows(&lo.image_models));
-    m.set_video_models(rows(&lo.video_models));
-    let st = app.state.borrow();
-    m.set_image_model(st.ai.image_model.clone().into());
-    m.set_video_model(st.ai.video_model.clone().into());
-    m.set_has_ai_video(lo.ai_video.is_some());
-    match lo.ai_image.as_ref().and_then(|p| image::open(p).ok()) {
-        Some(img) => {
-            m.set_ai_image(crate::attach::to_slint(&img.to_rgba8()));
-            m.set_has_ai_image(true);
-        }
-        None => m.set_has_ai_image(false),
-    }
-}
-
-fn status(app: &App, text: &str, busy: Option<bool>) {
-    let m = app.ui.global::<crate::Media>();
-    m.set_status(text.into());
-    m.set_status_error(text.starts_with('⛔'));
-    if let Some(b) = busy {
-        m.set_ai_busy(b);
-    }
-}
-
-/// Saves the AI picture as PNG with a band that says it is an AI illustration, not to scale.
-fn save_labelled(dir: &std::path::Path, bytes: &[u8]) -> Option<std::path::PathBuf> {
-    let src = image::load_from_memory(bytes).ok()?.to_rgba8();
-    let (w, h) = src.dimensions();
-    let band = ((h as f32 * 0.07).max(36.0)) as u32;
-    let mut out = image::RgbaImage::from_pixel(w, h + band, image::Rgba([0, 0, 0, 255]));
-    image::imageops::overlay(&mut out, &src, 0, 0);
-    let mut cv = Canvas::new(w, band);
-    cv.clear(crate::draw::Rgba::argb(0xFF000000));
-    cv.text("AI illustration — not to scale (AeroFast Pro)", band as f32 * 0.3, band as f32 * 0.65, band as f32 * 0.45, Font::SansBold, Align::Left, crate::draw::Rgba::argb(0xFFFFFFFF));
-    let strip = image::RgbaImage::from_raw(w, band, cv.to_rgba())?;
-    image::imageops::overlay(&mut out, &strip, 0, h as i64);
-    std::fs::create_dir_all(dir).ok()?;
-    let p = dir.join(format!("AI_illustration_{}.png", now_ms()));
-    out.save(&p).ok()?;
-    Some(p)
-}
-
-fn now_ms() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|t| t.as_millis() as i64).unwrap_or(0)
-}
-
-fn wire_ai(app: &Rc<App>) {
-    use crate::ai::{http::bg, media};
-    use crate::Media;
-    let m = app.ui.global::<Media>();
-    let me = Rc::downgrade(app);
-    m.on_load_models(move || {
-        let Some(app) = me.upgrade() else { return };
-        let key = app.state.borrow().ai.gemini_key();
-        status(&app, "", Some(true));
-        bg(
-            move || media::list_models(&key),
-            |app, res| {
-                match res {
-                    Ok(mm) => {
-                        {
-                            let mut st = app.state.borrow_mut();
-                            if st.ai.image_model.is_empty() || !mm.image.iter().any(|x| x.id == st.ai.image_model) {
-                                st.ai.image_model = mm.image.first().map(|x| x.id.clone()).unwrap_or_default();
-                            }
-                            if st.ai.video_model.is_empty() || !mm.video.iter().any(|x| x.id == st.ai.video_model) {
-                                st.ai.video_model = mm.video.first().map(|x| x.id.clone()).unwrap_or_default();
-                            }
-                        }
-                        let msg = format!("Your key offers {} image model(s) and {} video model(s).", mm.image.len(), mm.video.len());
-                        {
-                            let mut lo = app.media.borrow_mut();
-                            lo.image_models = mm.image;
-                            lo.video_models = mm.video;
-                        }
-                        app.save();
-                        status(app, &msg, Some(false));
-                    }
-                    Err(e) => status(app, &format!("⛔ {e}"), Some(false)),
-                }
-                show_ai(app);
-            },
-        );
-    });
-    let me = Rc::downgrade(app);
-    m.on_pick_image_model(move |id| {
-        let Some(app) = me.upgrade() else { return };
-        app.state.borrow_mut().ai.image_model = id.to_string();
-        app.save();
-        show_ai(&app);
-    });
-    let me = Rc::downgrade(app);
-    m.on_pick_video_model(move |id| {
-        let Some(app) = me.upgrade() else { return };
-        app.state.borrow_mut().ai.video_model = id.to_string();
-        app.save();
-        show_ai(&app);
-    });
-    let me = Rc::downgrade(app);
-    m.on_gen_image(move || {
-        let Some(app) = me.upgrade() else { return };
-        let (key, model) = {
-            let st = app.state.borrow();
-            (st.ai.gemini_key(), st.ai.image_model.clone())
-        };
-        let prompt = app.ui.global::<Media>().get_image_prompt().to_string();
-        let dir = app.cache_dir();
-        app.media.borrow_mut().ai_image = None;
-        show_ai(&app);
-        status(&app, &format!("Generating image with {model} …"), Some(true));
-        bg(
-            move || media::generate_image(&key, &model, &prompt).map(|img| (save_labelled(&dir, &img.bytes), img.note)),
-            |app, res| {
-                match res {
-                    Ok((Some(p), note)) => {
-                        app.media.borrow_mut().ai_image = Some(p);
-                        status(app, &format!("Image ready{}", if note.trim().is_empty() { ".".to_string() } else { format!(" — model note: {note}") }), Some(false));
-                    }
-                    Ok((None, _)) => status(app, "⛔ The reply could not be read as an image.", Some(false)),
-                    Err(e) => status(app, &format!("⛔ {e}"), Some(false)),
-                }
-                show_ai(app);
-            },
-        );
-    });
-    let me = Rc::downgrade(app);
-    m.on_gen_video(move || {
-        let Some(app) = me.upgrade() else { return };
-        let (key, model) = {
-            let st = app.state.borrow();
-            (st.ai.gemini_key(), st.ai.video_model.clone())
-        };
-        let prompt = app.ui.global::<Media>().get_video_prompt().to_string();
-        let dir = app.cache_dir();
-        app.media.borrow_mut().ai_video = None;
-        show_ai(&app);
-        status(&app, &format!("Starting video job with {model} …"), Some(true));
-        std::thread::spawn(move || {
-            let say = |t: String, done: Option<Option<std::path::PathBuf>>| {
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::with_app(|app| {
-                        if let Some(v) = done.clone() {
-                            app.media.borrow_mut().ai_video = v;
-                            show_ai(app);
-                        }
-                        status(app, &t, if done.is_some() { Some(false) } else { None });
-                    })
-                });
-            };
-            let name = match media::start_video(&key, &model, &prompt) {
-                Ok(n) => n,
-                Err(e) => return say(format!("⛔ {e}"), Some(None)),
-            };
-            let mut waited = 0;
-            while waited <= 15 * 60 {
-                std::thread::sleep(std::time::Duration::from_secs(10));
-                waited += 10;
-                match media::poll_video(&key, &name).unwrap_or_else(media::VideoJob::Failed) {
-                    media::VideoJob::Running => say(format!("Video is being generated … {waited}s"), None),
-                    media::VideoJob::Failed(m) => return say(format!("⛔ {m}"), Some(None)),
-                    media::VideoJob::Ready { uri, bytes } => {
-                        let bytes = match (bytes, uri) {
-                            (Some(b), _) => b,
-                            (None, Some(u)) => match media::download(&key, &u) {
-                                Ok(b) => b,
-                                Err(e) => return say(format!("⛔ Download failed: {e}"), Some(None)),
-                            },
-                            (None, None) => return say("⛔ The job finished without a video.".into(), Some(None)),
-                        };
-                        let _ = std::fs::create_dir_all(&dir);
-                        let p = dir.join(format!("AI_illustration_video_{}.mp4", now_ms()));
-                        return match std::fs::write(&p, bytes) {
-                            Ok(()) => say("Video ready (AI illustration, not to scale).".into(), Some(Some(p))),
-                            Err(e) => say(format!("⛔ {e}"), Some(None)),
-                        };
-                    }
-                }
-            }
-            say("⛔ Gave up after 15 minutes; the job may still finish on Google's side.".into(), Some(None));
-        });
-    });
-    let me = Rc::downgrade(app);
-    m.on_share_ai_image(move || {
-        let Some(app) = me.upgrade() else { return };
-        let p = app.media.borrow().ai_image.clone();
-        if let Some(p) = p {
-            crate::platform::share_files(&[p], "image/png", "AI illustration (not to scale)");
-        }
-    });
-    let me = Rc::downgrade(app);
-    m.on_share_ai_video(move || {
-        let Some(app) = me.upgrade() else { return };
-        let p = app.media.borrow().ai_video.clone();
-        if let Some(p) = p {
-            crate::platform::share_files(&[p], "video/mp4", "AI illustration video (not to scale)");
-        }
-    });
-}
-
 pub fn wire(app: &Rc<App>) {
-    wire_ai(app);
     let m = app.ui.global::<Media>();
     let me = Rc::downgrade(app);
     m.on_share_png(move || {
@@ -524,6 +285,5 @@ mod tests {
         for t in [0.0, 2.0, 5.0, anim::duration_sec(plan)] {
             draw_frame(&mut cv, plan, &anim::frame_at(plan, t), 11.0, &anim_label(&r));
         }
-        assert!(image_prompt(&r).starts_with("Studio product photograph of a single Hex Bolt, M10"));
     }
 }

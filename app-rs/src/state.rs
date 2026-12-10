@@ -370,3 +370,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(dir);
     }
 }
+
+#[cfg(test)]
+mod removed_fields_test {
+    #[test]
+    fn old_state_with_media_models_still_loads() {
+        let json = r#"{"ai":{"provider":"Gemini","offlineOnly":true,"imageModel":"x","videoModel":"y"}}"#;
+        let st: super::AppState = serde_json::from_str(json).expect("old file loads");
+        assert!(st.ai.offline_only);
+    }
+}

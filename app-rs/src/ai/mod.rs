@@ -4,7 +4,6 @@
 pub mod copilot;
 pub mod gemini;
 pub mod http;
-pub mod media;
 pub mod offline;
 pub mod question;
 pub mod scan;
@@ -78,9 +77,6 @@ pub struct AiPrefs {
     pub model: BTreeMap<String, String>,
     pub keys: BTreeMap<String, String>,
     pub offline_only: bool,
-    /// Images & Video tab: chosen Gemini media models
-    pub image_model: String,
-    pub video_model: String,
     /// Keys the phone could not encrypt: kept in memory until the app closes, never written to storage
     #[serde(skip)]
     pub session_keys: BTreeMap<String, String>,

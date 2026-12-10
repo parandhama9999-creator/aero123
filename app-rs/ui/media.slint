@@ -1,10 +1,8 @@
-// Tab 7, Images & Video: exact drawings (PNG / PDF), the heading animation (MP4), optional AI illustrations.
+// Tab 7, Images & Video: exact drawings (PNG / PDF) and the heading animation (MP4).
 
 import { Theme, Icons } from "theme.slint";
 import { Button2 } from "widgets.slint";
-import { ScrollView, ProgressIndicator, TextEdit } from "std-widgets.slint";
-
-export struct MediaModelV { id: string, label: string }
+import { ScrollView, ProgressIndicator } from "std-widgets.slint";
 
 export global Media {
     in property <string> part;
@@ -19,31 +17,10 @@ export global Media {
     in property <float> progress: -1;
     in property <string> anim-error;
     in-out property <length> anim-w;
-    // AI
-    in property <int> ai-state; // 0 offline only, 1 no key, 2 ready
-    in property <[MediaModelV]> image-models;
-    in property <[MediaModelV]> video-models;
-    in property <string> image-model;
-    in property <string> video-model;
-    in-out property <string> image-prompt;
-    in-out property <string> video-prompt;
-    in property <bool> ai-busy;
-    in property <string> status;
-    in property <bool> status-error;
-    in property <image> ai-image;
-    in property <bool> has-ai-image;
-    in property <bool> has-ai-video;
     callback share-png();
     callback share-pdf();
     callback play-toggled();
     callback save-mp4();
-    callback load-models();
-    callback pick-image-model(string);
-    callback pick-video-model(string);
-    callback gen-image();
-    callback gen-video();
-    callback share-ai-image();
-    callback share-ai-video();
 }
 
 component MCard inherits Rectangle {
@@ -71,22 +48,6 @@ component Note inherits Text {
 component Act inherits Button2 {
     filled: true;
     font-size: 12px;
-}
-
-component ModelList inherits VerticalLayout {
-    in property <[MediaModelV]> models;
-    in property <string> selected;
-    callback picked(string);
-    height: self.preferred-height;
-    spacing: 4px;
-    for m in root.models: Rectangle {
-        property <bool> sel: m.id == root.selected;
-        border-radius: 8px;
-        background: sel ? Theme.accent : Theme.bg-elevated;
-        height: mt.preferred-height + 16px;
-        mt := Text { x: 8px; width: parent.width - 16px; text: m.label + "  (" + m.id + ")"; font-size: 10px; font-family: Theme.mono; color: parent.sel ? white : Theme.text-main; wrap: word-wrap; }
-        TouchArea { clicked => { root.picked(m.id); } }
-    }
 }
 
 export component MediaScreen inherits ScrollView {
@@ -147,35 +108,6 @@ export component MediaScreen inherits ScrollView {
                     Note { text: "Encoding " + Math.floor(Media.progress * 100) + " %"; }
                 }
                 if Media.anim-error != "": Text { text: "⛔ " + Media.anim-error; font-size: 10px; color: Theme.red; wrap: word-wrap; }
-            }
-        }
-
-        MCard {
-            title: "3. AI IMAGE & VIDEO — online, your Gemini key";
-            accent: Theme.accent2;
-            Text { text: "⚠ AI illustration — NOT to scale. The picture is invented by the AI model from the text; threads, hex and socket can be wrong. Use it for catalogues and presentations, never for engineering. Each image or video is billed to your Gemini key; video models may need a paid plan."; font-size: 10px; font-weight: 700; color: Theme.red; wrap: word-wrap; }
-            if Media.ai-state == 0: Text { text: "Offline only is ON in Settings, so nothing is sent online. Turn it off to use AI images and video."; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
-            if Media.ai-state == 1: Text { text: "No Gemini key saved. Add one in Settings (Google AI Studio key) to use AI images and video."; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
-            if Media.ai-state == 2: VerticalLayout {
-                height: self.preferred-height;
-                spacing: 6px;
-                Act { text: Media.image-models.length == 0 && Media.video-models.length == 0 ? "Load models from your key" : "Reload models"; enabled: !Media.ai-busy; clicked => { Media.load-models(); } }
-                Text { text: "AI IMAGE"; font-size: 11px; font-weight: 900; color: Theme.text-main; }
-                ModelList { models: Media.image-models; selected: Media.image-model; picked(id) => { Media.pick-image-model(id); } }
-                Text { text: "Image prompt"; font-size: 10px; color: Theme.text-muted; }
-                TextEdit { text <=> Media.image-prompt; font-size: 11px; height: 110px; wrap: word-wrap; }
-                Act { text: "Generate image"; enabled: !Media.ai-busy && Media.image-model != ""; clicked => { Media.gen-image(); } }
-                if Media.has-ai-image: Image { source: Media.ai-image; height: min(420px, self.width * Media.ai-image.height / max(1, Media.ai-image.width)); image-fit: contain; }
-                if Media.has-ai-image: Act { text: "Share AI image"; clicked => { Media.share-ai-image(); } }
-                Text { text: "AI VIDEO"; font-size: 11px; font-weight: 900; color: Theme.text-main; }
-                if Media.video-models.length == 0 && Media.image-models.length > 0: Note { text: "Your key lists no video (Veo) model."; }
-                ModelList { models: Media.video-models; selected: Media.video-model; picked(id) => { Media.pick-video-model(id); } }
-                Text { text: "Video prompt"; font-size: 10px; color: Theme.text-muted; }
-                TextEdit { text <=> Media.video-prompt; font-size: 11px; height: 110px; wrap: word-wrap; }
-                Act { text: "Generate video (takes minutes)"; enabled: !Media.ai-busy && Media.video-model != ""; clicked => { Media.gen-video(); } }
-                if Media.has-ai-video: Act { text: "Share AI video"; clicked => { Media.share-ai-video(); } }
-                if Media.ai-busy: ProgressIndicator { indeterminate: true; height: 4px; }
-                if Media.status != "": Text { text: Media.status; font-size: 10px; color: Media.status-error ? Theme.red : Theme.text-muted; wrap: word-wrap; }
             }
         }
     }
