@@ -121,6 +121,10 @@ fn inch_input(inch: bool, mm: f64) -> String {
 }
 
 /// Puts the result and the selection on the Sizing screen.
+fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
 pub fn refresh(app: &App, r: &FastenerCalculationResult) {
     let st = app.state.borrow();
     let mut lo = app.sizing.borrow_mut();
@@ -710,10 +714,11 @@ fn limits(st: &crate::state::AppState, lo: &mut Local, s: &Sizing, r: &FastenerC
             s.set_show_dims(true);
             s.set_dims_title(format!("NOMINAL DIMENSIONS ({})", hd.source).into());
             s.set_dims(model(vec![
-                kv("S (AF)", format!("{} mm", d(hd.across_flats_s)), 0),
-                kv("k (Head)", format!("{} mm", d(hd.head_height_k)), 0),
-                kv("m (Nut)", format!("{} mm", d(hd.nut_height_m)), 0),
-                kv("dw (Brg)", format!("{} mm", d(hd.bearing_dia_dw)), 0),
+                // Rounded to 0.01 mm first: table interpolation leaves values like 9.200000000000001
+                kv("S (AF)", format!("{} mm", d(round2(hd.across_flats_s))), 0),
+                kv("k (Head)", format!("{} mm", d(round2(hd.head_height_k))), 0),
+                kv("m (Nut)", format!("{} mm", d(round2(hd.nut_height_m))), 0),
+                kv("dw (Brg)", format!("{} mm", d(round2(hd.bearing_dia_dw))), 0),
             ]));
             s.set_dims_interpolated(!hd.is_table);
         }

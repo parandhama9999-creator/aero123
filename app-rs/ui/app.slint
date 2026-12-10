@@ -3,7 +3,7 @@
 
 import { Theme, ThemeMode, Icons } from "theme.slint";
 import { PickerSheet, Picker, Toast, ToastView, Button2 } from "widgets.slint";
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, Palette } from "std-widgets.slint";
 import { SizingScreen, Sizing, Line, PyIssue, WireRow, Triple3, Stat3 } from "sizing.slint";
 import { Kv, PickItem } from "widgets.slint";
 import { CatalogDialog, Catalog, CatItem, PresetItem } from "catalog.slint";
@@ -273,6 +273,17 @@ export component AppWindow inherits Window {
 
     // Content stays clear of the status bar, the navigation bar and the on-screen keyboard
     property <length> keyboard-overlap: root.virtual-keyboard-size.height > 0 ? max(0px, root.height - root.virtual-keyboard-position.y) : 0px;
+
+    // Text boxes, sliders and spinners follow the app theme, not the phone's light/dark setting
+    property <bool> dark-theme: Theme.is-dark;
+    init => { Palette.color-scheme = root.dark-theme ? ColorScheme.dark : ColorScheme.light; }
+    changed dark-theme => { Palette.color-scheme = root.dark-theme ? ColorScheme.dark : ColorScheme.light; }
+
+    // When the keyboard closes, the text box lets go of focus so its cursor and handle disappear
+    focus-sink := FocusScope { x: 0; y: 0; width: 0px; height: 0px; }
+    changed keyboard-overlap => {
+        if (root.keyboard-overlap == 0) { focus-sink.focus(); }
+    }
     safe := Rectangle {
         x: root.safe-area-insets.left;
         y: root.safe-area-insets.top;

@@ -287,12 +287,14 @@ export component Field inherits VerticalLayout {
     callback edited(string);
     spacing: 2px;
     if root.label != "": Text { text: root.label; font-size: 10px; font-weight: 700; color: Theme.text-muted; overflow: elide; }
-    LineEdit {
+    le := LineEdit {
         text <=> root.text;
         placeholder-text: root.placeholder;
         input-type: root.input-type;
         font-size: 12px;
         edited(t) => { root.edited(t); }
+        // Enter / Done finishes typing: the cursor goes and the keyboard closes
+        accepted => { le.clear-focus(); }
     }
 }
 
