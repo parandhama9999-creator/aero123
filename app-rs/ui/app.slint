@@ -3,6 +3,7 @@
 
 import { Theme, ThemeMode, Icons } from "theme.slint";
 import { PickerSheet, Picker, Toast, ToastView, Button2 } from "widgets.slint";
+import { KeyboardFocusRelease } from "keyboard.slint";
 import { ScrollView, Palette } from "std-widgets.slint";
 import { SizingScreen, Sizing, Line, PyIssue, WireRow, Triple3, Stat3 } from "sizing.slint";
 import { Kv, PickItem } from "widgets.slint";
@@ -296,8 +297,9 @@ export component AppWindow inherits Window {
             return reject;
         }
     }
-    changed keyboard-overlap => {
-        if (root.keyboard-overlap == 0) { focus-sink.focus(); }
+    KeyboardFocusRelease {
+        overlap: root.keyboard-overlap;
+        release => { focus-sink.focus(); }
     }
     safe := Rectangle {
         x: root.safe-area-insets.left;

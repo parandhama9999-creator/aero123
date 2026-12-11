@@ -13,6 +13,9 @@ pub mod reports;
 pub mod screens;
 pub mod state;
 
+#[cfg(test)]
+mod keyboard_focus_test;
+
 slint::include_modules!();
 
 use aerofast_engine::calculation::FastenerCalculationResult;
