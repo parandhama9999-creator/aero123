@@ -1,0 +1,406 @@
+// Tab 3, HT & Forging: crack risk, mechanical specs, soft anneal, the die progression, heat treatment, forging stages,
+// tooling steels, shop-floor routes, hardness diagnostics and the customer spec checker.
+
+import { Theme, Icons } from "theme.slint";
+import { Card, Panel, CardTitle } from "widgets.slint";
+import { PokaYokePanel, Lines, Line, Badge, StatRow, Stat3, HeaderChoiceBlock } from "sizing.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export struct HtStage { stage: string, temp: string, soak: string, sub: string, warn: bool }
+export struct CycStage { name: string, detail: string, hours: string }
+export struct CycleV { show: bool, title: string, stages: [CycStage], total: string, basis: string, cautions: [string], sources: [string] }
+export struct FStage { num: string, title: string, desc: string }
+export struct RouteV { name: string, grades: string, behavior: string, sequence: string, gate: string }
+
+export global Forging {
+    in property <[string]> risks;
+    in property <[string]> recs;
+    in property <string> raw-uts;
+    in property <string> target-label;
+    in property <string> target-uts;
+    in property <string> yield;
+    in property <[Stat3]> metrics;
+    in property <string> ductility;
+    // Soft anneal
+    in property <bool> show-anneal;
+    in property <string> anneal-sub;
+    in property <string> anneal-badge;
+    in property <bool> anneal-needed;
+    in property <string> anneal-purpose;
+    in property <[HtStage]> anneal-stages;
+    in property <string> anneal-source;
+    in property <bool> anneal-source-low;
+    in property <string> anneal-softening;
+    in property <bool> show-charge;
+    in property <int> charge;
+    in property <CycleV> anneal-cycle;
+    in property <[string]> anneal-unsourced;
+    in property <[string]> anneal-notes;
+    in property <string> anneal-std;
+    // Die progression
+    in property <string> prog-title;
+    in property <string> prog-peak;
+    in property <bool> has-plan;
+    in property <bool> show-header-choice;
+    in property <string> prog-reason;
+    in property <image> prog-image;
+    in property <length> prog-height: 200px;
+    in property <[Line]> prog-lines;
+    // Heat treatment
+    in property <string> ht-sub;
+    in property <string> ht-std;
+    in property <[HtStage]> ht-stages;
+    in property <CycleV> ht-cycle;
+    // Forging stages
+    in property <string> stages-title;
+    in property <[FStage]> stages;
+    in property <string> area-red;
+    in property <string> area-sub;
+    in property <string> tonnage;
+    in property <string> machine;
+    in property <string> die-steels;
+    in property <string> lube;
+    in property <[RouteV]> routes;
+    // Diagnostics and feasibility
+    in property <string> hard-target;
+    in property <[string]> hard-labels;
+    in-out property <int> hard-sel;
+    in property <string> hard-cause;
+    in property <string> hard-actions;
+    in-out property <int> hrc-sel: 2;
+    in property <string> feas-info;
+    in property <bool> feasible;
+    in property <string> feas-text;
+    callback charge-chosen(int);
+    callback hard-chosen(int);
+    callback hrc-chosen(int);
+    callback prog-size(length);
+}
+
+component HtStageCard inherits Rectangle {
+    in property <HtStage> s;
+    border-radius: 6px;
+    background: s.warn ? Theme.red.with-alpha(0.12) : Theme.bg-elevated;
+    border-width: 1px;
+    border-color: s.warn ? Theme.red : Theme.border;
+    height: hl.preferred-height;
+    hl := VerticalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 1px;
+        HorizontalLayout {
+            height: self.preferred-height;
+            spacing: 6px;
+            Text { text: root.s.stage; font-size: 10px; font-weight: 700; color: root.s.warn ? Theme.red : Theme.accent; wrap: word-wrap; horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    border-radius: 3px;
+                    background: Theme.accent2.with-alpha(0.15);
+                    HorizontalLayout {
+                        padding-left: 4px;
+                        padding-right: 4px;
+                        padding-top: 1px;
+                        padding-bottom: 1px;
+                        Text { text: root.s.soak; font-size: 9px; font-weight: 700; font-family: Theme.mono; color: Theme.accent2; wrap: word-wrap; max-width: 150px; }
+                    }
+                }
+            }
+        }
+        Text { text: root.s.temp; font-size: 11px; font-weight: 900; font-family: Theme.mono; color: Theme.text-main; wrap: word-wrap; }
+        if root.s.sub != "": Text { text: root.s.sub; font-size: 9px; font-weight: 600; color: Theme.text-main; wrap: word-wrap; }
+    }
+}
+
+component HtStages inherits VerticalLayout {
+    in property <[HtStage]> stages;
+    height: self.preferred-height;
+    spacing: 4px;
+    for s in root.stages: HtStageCard { s: s; }
+}
+
+component CycleBlock inherits VerticalLayout {
+    in property <CycleV> c;
+    height: self.preferred-height;
+    spacing: 3px;
+    padding-top: 8px;
+    for st in root.c.stages: HorizontalLayout {
+        height: self.preferred-height;
+        spacing: 8px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            Text { text: st.name; font-size: 10px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+            Text { text: st.detail; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+        }
+        Text { text: st.hours; font-size: 10.5px; font-weight: 900; font-family: Theme.mono; color: Theme.accent; }
+    }
+    Rectangle {
+        border-radius: 6px;
+        background: Theme.bg-elevated;
+        height: tl.preferred-height;
+        tl := HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            spacing: 8px;
+            Text { text: "TOTAL CYCLE"; font-size: 11px; font-weight: 900; color: Theme.text-main; }
+            Text { text: root.c.total; font-size: 11px; font-weight: 900; font-family: Theme.mono; color: Theme.accent2; horizontal-alignment: right; horizontal-stretch: 1; wrap: word-wrap; }
+        }
+    }
+    Text { text: root.c.basis; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+    for w in root.c.cautions: Text { text: "⚠ " + w; font-size: 9px; color: Theme.red; wrap: word-wrap; }
+    if root.c.sources.length > 0: Text { text: "Cycle sources"; font-size: 9px; font-weight: 700; color: Theme.text-muted; }
+    for s in root.c.sources: Text { text: "• " + s; font-size: 8.5px; color: Theme.text-muted; wrap: word-wrap; }
+}
+
+component Choices inherits HorizontalLayout {
+    in property <[string]> items;
+    in property <int> sel;
+    in property <color> on: Theme.accent;
+    callback chosen(int);
+    spacing: 4px;
+    for t[i] in root.items: Rectangle {
+        horizontal-stretch: 1;
+        height: 28px;
+        border-radius: 4px;
+        background: root.sel == i ? root.on : Theme.bg-elevated;
+        Text { text: t; font-size: 9px; font-weight: 700; color: root.sel == i ? white : Theme.text-main; horizontal-alignment: center; wrap: word-wrap; width: parent.width - 4px; }
+        TouchArea { clicked => { root.chosen(i); } }
+    }
+}
+
+export component ForgingScreen inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: page.preferred-height;
+    page := VerticalLayout {
+        width: root.visible-width;
+        height: self.preferred-height;
+        padding: 8px;
+        spacing: 8px;
+        PokaYokePanel { }
+
+        Card {
+            stroke: Theme.accent.with-alpha(0.5);
+            CardTitle { icon: Icons.shield; text: "AUTOMATED CRACK RISK & FORMABILITY PREDICTION"; }
+            if Forging.risks.length > 0: Text { text: "Evaluated Risks:"; font-size: 10px; font-weight: 700; color: Theme.accent2; }
+            for r in Forging.risks: Text { text: "• " + r; font-size: 10px; color: Theme.text-main; wrap: word-wrap; }
+            if Forging.recs.length > 0: Text { text: "Tooling & Process Recommendations:"; font-size: 10px; font-weight: 700; color: Theme.green; }
+            for r in Forging.recs: Text { text: "✔ " + r; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+        }
+
+        Card {
+            CardTitle { icon: Icons.fitness; icon-color: Theme.accent2; text: "FORGING UTS & MECHANICAL SOURCING SPECS"; }
+            HorizontalLayout {
+                spacing: 8px;
+                Panel {
+                    horizontal-stretch: 1;
+                    Text { text: "Raw Wire Sourcing UTS (MTC):"; font-size: 9px; font-weight: 700; color: Theme.text-muted; wrap: word-wrap; }
+                    Text { text: Forging.raw-uts; font-size: 12px; font-weight: 900; font-family: Theme.mono; color: Theme.accent2; wrap: word-wrap; }
+                    Text { text: "Cold heading ductility requirement"; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                }
+                Panel {
+                    horizontal-stretch: 1;
+                    Text { text: Forging.target-label; font-size: 9px; font-weight: 700; color: Theme.text-muted; wrap: word-wrap; }
+                    Text { text: Forging.target-uts; font-size: 13px; font-weight: 900; font-family: Theme.mono; color: Theme.green; wrap: word-wrap; }
+                    Text { text: Forging.yield; font-size: 9px; font-family: Theme.mono; color: Theme.text-muted; }
+                }
+            }
+            StatRow { stats: Forging.metrics; spacing: 6px; }
+            Text { text: Forging.ductility; font-size: 10px; font-family: Theme.mono; color: Theme.text-muted; wrap: word-wrap; }
+        }
+
+        if Forging.show-anneal: Card {
+            HorizontalLayout {
+                height: self.preferred-height;
+                spacing: 6px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text { text: "SOFT ANNEAL — WIRE PREPARATION"; font-size: 12px; font-weight: 900; color: Theme.text-main; wrap: word-wrap; }
+                    Text { text: Forging.anneal-sub; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                }
+                VerticalLayout { alignment: start; Badge { text: Forging.anneal-badge; tint: Forging.anneal-needed ? Theme.accent : Theme.text-muted; } }
+            }
+            Text { text: Forging.anneal-purpose; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+            HtStages { stages: Forging.anneal-stages; }
+            if Forging.anneal-source != "": Text { text: Forging.anneal-source; font-size: 9px; font-family: Theme.mono; color: Forging.anneal-source-low ? Theme.red : Theme.text-muted; wrap: word-wrap; }
+            if Forging.anneal-softening != "": Text { text: Forging.anneal-softening; font-size: 9px; font-family: Theme.mono; color: Theme.text-muted; wrap: word-wrap; }
+            if Forging.anneal-cycle.show: VerticalLayout {
+                height: self.preferred-height;
+                spacing: 4px;
+                padding-top: 8px;
+                Text { text: Forging.anneal-cycle.title; font-size: 10px; font-weight: 900; color: Theme.accent2; }
+                if Forging.show-charge: HorizontalLayout {
+                    spacing: 3px;
+                    alignment: end;
+                    Text { text: "Charge"; font-size: 9px; color: Theme.text-muted; vertical-alignment: center; }
+                    for t[i] in ["2t", "5t", "10t", "20t", "30t"]: Rectangle {
+                        border-radius: 5px;
+                        background: Forging.charge == i ? Theme.accent : Theme.bg-elevated;
+                        width: ct.preferred-width + 10px;
+                        height: ct.preferred-height + 6px;
+                        ct := Text { text: t; font-size: 9px; font-weight: 700; color: Forging.charge == i ? #0F172A : Theme.text-muted; }
+                        TouchArea { clicked => { Forging.charge-chosen(i); } }
+                    }
+                }
+                CycleBlock { c: Forging.anneal-cycle; padding-top: 0; }
+            }
+            if Forging.anneal-unsourced.length > 0: Text { text: "NOT IN CATALOGUE — ENTER PER GRADE"; font-size: 9px; font-weight: 700; color: Theme.red; }
+            for u in Forging.anneal-unsourced: Text { text: "• " + u; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+            for n in Forging.anneal-notes: Text { text: n; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+            Text { text: Forging.anneal-std; font-size: 9px; font-family: Theme.mono; color: Theme.accent; wrap: word-wrap; }
+        }
+
+        Rectangle {
+            border-radius: 10px;
+            background: #0F172A;
+            border-width: 1px;
+            border-color: Theme.border;
+            height: pg.preferred-height;
+            pg := VerticalLayout {
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-top: 10px;
+                padding-bottom: 14px;
+                spacing: 4px;
+                HorizontalLayout {
+                    height: self.preferred-height;
+                    spacing: 6px;
+                    Text { text: Forging.prog-title; font-size: 10.5px; font-weight: 900; color: #38BDF8; wrap: word-wrap; horizontal-stretch: 1; }
+                    if Forging.has-plan: Text { text: Forging.prog-peak; font-size: 10.5px; font-weight: 900; font-family: Theme.mono; color: #F59E0B; }
+                }
+                if !Forging.has-plan: Text { text: "Washers are blanked and pierced from strip on a progressive press; they are not cold-headed."; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                if Forging.has-plan: VerticalLayout {
+                    height: self.preferred-height;
+                    spacing: 4px;
+                    if Forging.show-header-choice: HeaderChoiceBlock { }
+                    if !Forging.show-header-choice && Forging.prog-reason != "": Text { text: Forging.prog-reason; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                    Text { text: "True scale (long shanks broken) · left half in section · shank held in die on the knock-out pin · a taper is dimensioned die end → punch end · edge radii, shear angle and socket cone shown typical"; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                    Rectangle {
+                        height: Forging.prog-height;
+                        changed width => { Forging.prog-size(self.width); }
+                        Image { source: Forging.prog-image; width: parent.width; height: parent.height; image-fit: fill; }
+                    }
+                    Lines { lines: Forging.prog-lines; }
+                }
+            }
+        }
+
+        Card {
+            HorizontalLayout {
+                height: self.preferred-height;
+                spacing: 6px;
+                Image { source: Icons.fire; colorize: Theme.accent; width: 20px; height: 20px; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text { text: "STAGE-BY-STAGE HEAT TREATMENT SCHEDULE"; font-size: 12px; font-weight: 900; color: Theme.text-main; wrap: word-wrap; }
+                    Text { text: Forging.ht-sub; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                }
+                VerticalLayout { alignment: start; Badge { text: Forging.ht-std; tint: Theme.accent; } }
+            }
+            HtStages { stages: Forging.ht-stages; }
+            if Forging.ht-cycle.show: VerticalLayout {
+                height: self.preferred-height;
+                padding-top: 8px;
+                Text { text: Forging.ht-cycle.title; font-size: 10px; font-weight: 900; color: Theme.accent2; }
+                CycleBlock { c: Forging.ht-cycle; padding-top: 4px; }
+            }
+        }
+
+        Card {
+            CardTitle { icon: Icons.build; icon-color: Theme.accent2; text: Forging.stages-title; }
+            for st in Forging.stages: Rectangle {
+                border-radius: 8px;
+                background: Theme.bg-elevated;
+                border-width: 1px;
+                border-color: Theme.border;
+                height: sl.preferred-height;
+                sl := HorizontalLayout {
+                    padding: 10px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            border-radius: 6px;
+                            background: Theme.accent.with-alpha(0.15);
+                            HorizontalLayout {
+                                padding-left: 6px;
+                                padding-right: 6px;
+                                padding-top: 4px;
+                                padding-bottom: 4px;
+                                Text { text: "STG " + st.num; font-size: 10px; font-weight: 900; font-family: Theme.mono; color: Theme.accent; }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        Text { text: st.title; font-size: 11px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                        Text { text: st.desc; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Panel {
+                    horizontal-stretch: 1;
+                    Text { text: "Extrusion Area Reduction"; font-size: 9px; color: Theme.text-muted; }
+                    Text { text: Forging.area-red; font-size: 14px; font-weight: 900; font-family: Theme.mono; color: Theme.accent; }
+                    Text { text: Forging.area-sub; font-size: 9px; font-family: Theme.mono; color: Theme.text-muted; wrap: word-wrap; }
+                }
+                Panel {
+                    horizontal-stretch: 1;
+                    Text { text: "Required Heading Force"; font-size: 9px; color: Theme.text-muted; }
+                    Text { text: Forging.tonnage; font-size: 14px; font-weight: 900; font-family: Theme.mono; color: Theme.accent2; }
+                    Text { text: "Metric Tons Compressive"; font-size: 9px; color: Theme.text-muted; }
+                }
+            }
+            Panel {
+                Text { text: "Recommended Machine Cadence:"; font-size: 9px; color: Theme.text-muted; }
+                Text { text: Forging.machine; font-size: 12px; font-weight: 700; color: Theme.green; wrap: word-wrap; }
+            }
+        }
+
+        Card {
+            CardTitle { icon: Icons.science; text: "DIE TOOLING STEELS & LUBRICANTS"; }
+            Text { text: Forging.die-steels; font-size: 11px; color: Theme.text-main; wrap: word-wrap; }
+            Text { text: Forging.lube; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; }
+        }
+
+        Card {
+            CardTitle { icon: Icons.build; icon-color: Theme.accent2; text: "SHOP-FLOOR PROCESS FLOW & METALLURGICAL ROUTES"; }
+            for r in Forging.routes: Panel {
+                Text { text: r.name; font-size: 11px; font-weight: 700; color: Theme.accent2; wrap: word-wrap; }
+                Text { text: "Applicable Grades: " + r.grades; font-size: 10px; font-weight: 600; color: Theme.text-main; wrap: word-wrap; }
+                Text { text: "Behavior: " + r.behavior; font-size: 9px; color: Theme.text-muted; wrap: word-wrap; }
+                Text { text: "Sequence: " + r.sequence; font-size: 9px; font-family: Theme.mono; color: Theme.accent; wrap: word-wrap; }
+                Text { text: "Poka-Yoke Gate: " + r.gate; font-size: 9px; font-weight: 700; color: Theme.red; wrap: word-wrap; }
+            }
+        }
+
+        Card {
+            stroke: Theme.red.with-alpha(0.5);
+            CardTitle { icon: Icons.science; icon-color: Theme.red; text: "METALLURGICAL HARDNESS FAILURE DIAGNOSTICS"; }
+            Text { text: Forging.hard-target; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+            Choices { items: Forging.hard-labels; sel: Forging.hard-sel; on: Theme.red; chosen(i) => { Forging.hard-chosen(i); } }
+            Panel {
+                Text { text: Forging.hard-cause; font-size: 10px; font-weight: 700; color: Theme.red; wrap: word-wrap; }
+                Text { text: Forging.hard-actions; font-size: 9.5px; color: Theme.text-main; wrap: word-wrap; }
+            }
+        }
+
+        Card {
+            stroke: Forging.feasible ? Theme.green.with-alpha(0.5) : Theme.red.with-alpha(0.5);
+            CardTitle { icon: Icons.shield; icon-color: Forging.feasible ? Theme.green : Theme.red; text: "CUSTOMER SPEC COMPLIANCE & FEASIBILITY CHECKER"; }
+            Text { text: Forging.feas-info; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+            Choices { items: ["35 HRC", "40 HRC", "45 HRC", "50 HRC", "53 HRC"]; sel: Forging.hrc-sel; chosen(i) => { Forging.hrc-chosen(i); } }
+            Panel {
+                fill: Forging.feasible ? Theme.green.with-alpha(0.12) : Theme.red.with-alpha(0.12);
+                stroke: Forging.feasible ? Theme.green : Theme.red;
+                Text { text: Forging.feasible ? "✔ METALLURGICALLY FEASIBLE" : "⚠️ METALLURGICAL IMPOSSIBILITY / SPEC VIOLATION"; font-size: 10px; font-weight: 700; color: Forging.feasible ? Theme.green : Theme.red; wrap: word-wrap; }
+                Text { text: Forging.feas-text; font-size: 9.5px; color: Theme.text-main; wrap: word-wrap; }
+            }
+        }
+    }
+}

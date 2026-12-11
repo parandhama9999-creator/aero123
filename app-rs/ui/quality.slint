@@ -1,0 +1,360 @@
+// Tab 7, Quality: control plan, APQP, PPAP & PSW, capability, torque-tension, coating & tests, GD&T, lean, ECN, standards.
+
+import { Theme, Icons } from "theme.slint";
+import { Card, Field, Button2, Toggle, Kv, ChipRow } from "widgets.slint";
+import { ScrollView, TextEdit } from "std-widgets.slint";
+
+// tone: 1 accent, 5 red (special) …
+export struct QCardV { header: string, title: string, tone: int, rows: [Kv], note: string, bullets: [string] }
+export struct CheckItem { key: string, title: string, detail: string, done: bool }
+export struct CheckPhase { title: string, items: [CheckItem] }
+export struct PpapEl { code: string, name: string, detail: string }
+
+export global Quality {
+    in property <[string]> sections: ["Control Plan", "APQP", "PPAP & PSW", "Cp / Cpk", "Torque-Tension", "Coating & Tests", "GD&T & Inspection", "Lean / Six Sigma", "Change (ECN)", "Standards / JIS"];
+    in-out property <int> section;
+    in property <string> part;
+    in property <string> intro;
+    in property <[QCardV]> cards;
+    in property <[CheckPhase]> apqp;
+    // PPAP
+    in-out property <int> level: 3;
+    in property <string> level-note;
+    in property <[PpapEl]> elements;
+    in-out property <string> part-no;
+    in-out property <string> rev;
+    in-out property <string> customer;
+    in property <[string]> reasons;
+    in-out property <int> reason;
+    in-out property <string> csr;
+    // Capability
+    in-out property <string> lsl;
+    in-out property <string> usl;
+    in-out property <string> data;
+    in property <string> cap-note;
+    in property <[QCardV]> cap-cards;
+    in property <image> histogram;
+    in property <bool> show-histogram;
+    // Torque
+    in-out property <string> t-d;
+    in-out property <string> t-p;
+    in-out property <string> t-rp;
+    in-out property <string> t-dw;
+    in-out property <string> t-dh;
+    in-out property <string> t-nu: "0.9";
+    in-out property <string> t-mug: "0.12";
+    in-out property <string> t-muk: "0.12";
+    in property <string> t-intro;
+    // Lean
+    in-out property <string> l-planned: "480";
+    in-out property <string> l-down;
+    in-out property <string> l-cycle;
+    in-out property <string> l-total;
+    in-out property <string> l-good;
+    in-out property <string> l-defects;
+    in-out property <string> l-units;
+    in-out property <string> l-opp: "1";
+    in property <[Kv]> oee;
+    in property <string> oee-note;
+    in property <[Kv]> sigma;
+    // ECN
+    in-out property <string> e-number;
+    in-out property <string> e-from;
+    in-out property <string> e-to;
+    in-out property <string> e-desc;
+    in-out property <string> e-why;
+    in property <[string]> triggers;
+    in property <[bool]> triggers-on;
+    in property <bool> ecn-needed;
+    // Results shown after the inputs of the current section
+    in property <[QCardV]> after;
+    callback section-chosen(int);
+    callback changed();
+    callback toggle-apqp(string);
+    callback level-chosen(int);
+    callback reason-chosen(int);
+    callback toggle-trigger(int);
+    callback share();
+}
+
+export component QKv inherits HorizontalLayout {
+    in property <Kv> kv;
+    height: self.preferred-height;
+    spacing: 8px;
+    Text { text: root.kv.k; font-size: 11px; color: Theme.text-muted; wrap: word-wrap; horizontal-stretch: 0.45; preferred-width: 10px; min-width: 0px; }
+    Text { text: root.kv.v; font-size: 11px; font-weight: 700; color: Theme.tone(root.kv.tone); wrap: word-wrap; horizontal-stretch: 0.55; preferred-width: 10px; min-width: 0px; }
+}
+
+component QCard inherits Card {
+    in property <QCardV> c;
+    pad: 12px;
+    Text { text: root.c.title; font-size: 12px; font-weight: 900; color: Theme.tone(root.c.tone == 0 ? 1 : root.c.tone); wrap: word-wrap; }
+    for r in root.c.rows: QKv { kv: r; }
+    for b in root.c.bullets: Text { text: b; font-size: 11px; color: Theme.text-main; wrap: word-wrap; }
+    if root.c.note != "": Text { text: root.c.note; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+}
+
+component Cards inherits VerticalLayout {
+    in property <[QCardV]> cards;
+    height: self.preferred-height;
+    spacing: 10px;
+    for c in root.cards: VerticalLayout {
+        height: self.preferred-height;
+        spacing: 4px;
+        if c.header != "": Text { text: c.header; font-size: 11px; font-weight: 900; color: Theme.accent2; }
+        QCard { c: c; }
+    }
+}
+
+component Note inherits Text {
+    font-size: 10px;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component InCard inherits Card {
+    in property <string> title;
+    pad: 12px;
+    Text { text: root.title; font-size: 12px; font-weight: 900; color: Theme.accent; wrap: word-wrap; }
+    @children
+}
+
+component Row2 inherits HorizontalLayout {
+    spacing: 8px;
+}
+
+component Check inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> detail;
+    in property <bool> checked;
+    in property <bool> round;
+    callback clicked;
+    height: self.preferred-height;
+    spacing: 8px;
+    VerticalLayout {
+        alignment: start;
+        padding-top: 2px;
+        Rectangle {
+            width: 20px;
+            height: 20px;
+            border-radius: root.round ? 10px : 4px;
+            border-width: 2px;
+            border-color: root.checked ? Theme.accent : Theme.text-muted;
+            background: root.checked ? Theme.accent : transparent;
+            if root.checked: Image { source: Icons.check; colorize: white; width: 16px; height: 16px; }
+        }
+    }
+    VerticalLayout {
+        horizontal-stretch: 1;
+        Text { text: root.title; font-size: 11px; font-weight: root.detail != "" ? 700 : 400; color: Theme.text-main; wrap: word-wrap; }
+        if root.detail != "": Text { text: root.detail; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component QualityScreen inherits Rectangle {
+    background: Theme.bg-main;
+    VerticalLayout {
+        Flickable {
+            height: 44px;
+            vertical-stretch: 0;
+            content-width: max(self.width, sr.preferred-width + 16px);
+            sr := HorizontalLayout {
+                x: 8px;
+                padding-top: 6px;
+                padding-bottom: 6px;
+                spacing: 6px;
+                for s[i] in Quality.sections: Rectangle {
+                    property <bool> on: Quality.section == i;
+                    border-radius: 14px;
+                    border-width: 1px;
+                    border-color: on ? Theme.accent : Theme.border;
+                    background: on ? Theme.accent : Theme.bg-card;
+                    width: st.preferred-width + 24px;
+                    st := Text { text: s; font-size: 11px; font-weight: on ? 900 : 600; color: on ? white : Theme.text-main; }
+                    TouchArea { clicked => { Quality.section-chosen(i); } }
+                }
+            }
+        }
+        ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            content-height: page.preferred-height;
+            page := VerticalLayout {
+                width: parent.visible-width;
+                height: self.preferred-height;
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-top: 4px;
+                padding-bottom: 12px;
+                spacing: 10px;
+                Text { text: Quality.part; font-size: 11px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                if Quality.intro != "": Note { text: Quality.intro; }
+
+                // APQP checklist
+                if Quality.section == 1: VerticalLayout {
+                    height: self.preferred-height;
+                    spacing: 10px;
+                    for ph in Quality.apqp: InCard {
+                        title: ph.title;
+                        for it in ph.items: Check { title: it.title; detail: it.detail; checked: it.done; clicked => { Quality.toggle-apqp(it.key); } }
+                    }
+                }
+
+                // PPAP
+                if Quality.section == 2: VerticalLayout {
+                    height: self.preferred-height;
+                    spacing: 10px;
+                    InCard {
+                        title: "Submission level";
+                        HorizontalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            for l in 5: Rectangle {
+                                border-radius: 8px;
+                                background: Quality.level == l + 1 ? Theme.accent : Theme.bg-main;
+                                width: lt.preferred-width + 16px;
+                                height: lt.preferred-height + 12px;
+                                lt := Text { text: "Level " + (l + 1); font-size: 11px; font-weight: 700; color: Quality.level == l + 1 ? white : Theme.text-main; }
+                                TouchArea { clicked => { Quality.level-chosen(l + 1); } }
+                            }
+                        }
+                        Note { text: Quality.level-note; }
+                    }
+                    InCard {
+                        title: "Elements (AIAG PPAP 4th ed.)";
+                        Note { text: "S = submit to customer and retain, R = retain and make available, * = retain, submit if the customer asks."; }
+                        for e in Quality.elements: HorizontalLayout {
+                            height: self.preferred-height;
+                            spacing: 6px;
+                            Text { text: e.code; width: 18px; font-size: 12px; font-weight: 900; font-family: Theme.mono; color: e.code == "S" ? Theme.red : Theme.text-muted; }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                Text { text: e.name; font-size: 11px; font-weight: 700; color: Theme.text-main; wrap: word-wrap; }
+                                Text { text: e.detail; font-size: 10px; color: Theme.text-muted; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                    InCard {
+                        title: "Part submission warrant";
+                        Field { label: "Customer part number"; text <=> Quality.part-no; input-type: InputType.text; edited => { Quality.changed(); } }
+                        Field { label: "Drawing revision"; text <=> Quality.rev; input-type: InputType.text; edited => { Quality.changed(); } }
+                        Field { label: "Customer"; text <=> Quality.customer; input-type: InputType.text; edited => { Quality.changed(); } }
+                        Text { text: "Reason for submission"; font-size: 11px; font-weight: 700; color: Theme.text-main; }
+                        for r[i] in Quality.reasons: Check { title: r; checked: Quality.reason == i; round: true; clicked => { Quality.reason-chosen(i); } }
+                    }
+                    InCard {
+                        title: "Customer-specific requirements";
+                        Note { text: "The app does not hold OEM specifications (VDA, GMW, Ford WSS and others are the customers' documents). List the ones on your drawing / purchase order, one per line; they go into the PSW and the change notice."; }
+                        TextEdit { text <=> Quality.csr; height: 90px; font-size: 13px; edited => { Quality.changed(); } }
+                    }
+                }
+
+                // Capability
+                if Quality.section == 3: InCard {
+                    title: "Process capability (Cp, Cpk, Pp, Ppk)";
+                    Note { text: "Enter the specification limits and individual measurements in production order (spaces, commas or new lines). Leave one limit empty for a one-sided spec."; }
+                    Row2 {
+                        Field { label: "LSL"; text <=> Quality.lsl; edited => { Quality.changed(); } }
+                        Field { label: "USL"; text <=> Quality.usl; edited => { Quality.changed(); } }
+                    }
+                    Text { text: "Measurements"; font-size: 10px; font-weight: 700; color: Theme.text-muted; }
+                    TextEdit { text <=> Quality.data; height: 110px; font-size: 13px; edited => { Quality.changed(); } }
+                }
+                if Quality.section == 3 && Quality.cap-note != "": Note { text: Quality.cap-note; }
+
+                // Torque-tension
+                if Quality.section == 4: InCard {
+                    title: "Tightening torque and preload (VDI 2230)";
+                    Note { text: Quality.t-intro; }
+                    Row2 {
+                        Field { label: "d (mm)"; text <=> Quality.t-d; edited => { Quality.changed(); } }
+                        Field { label: "P (mm)"; text <=> Quality.t-p; edited => { Quality.changed(); } }
+                        Field { label: "Rp0.2 (MPa)"; text <=> Quality.t-rp; edited => { Quality.changed(); } }
+                    }
+                    Row2 {
+                        Field { label: "dw (mm)"; text <=> Quality.t-dw; edited => { Quality.changed(); } }
+                        Field { label: "dh (mm)"; text <=> Quality.t-dh; edited => { Quality.changed(); } }
+                        Field { label: "ν"; text <=> Quality.t-nu; edited => { Quality.changed(); } }
+                    }
+                    Row2 {
+                        Field { label: "µ thread"; text <=> Quality.t-mug; edited => { Quality.changed(); } }
+                        Field { label: "µ head"; text <=> Quality.t-muk; edited => { Quality.changed(); } }
+                    }
+                    Note { text: "Use the friction window of your coating / lubricant specification; friction is the biggest source of preload scatter. Measure it per ISO 16047."; }
+                }
+
+                // Lean
+                if Quality.section == 7: VerticalLayout {
+                    height: self.preferred-height;
+                    spacing: 10px;
+                    InCard {
+                        title: "OEE (Overall Equipment Effectiveness)";
+                        Row2 {
+                            Field { label: "Planned (min)"; text <=> Quality.l-planned; edited => { Quality.changed(); } }
+                            Field { label: "Downtime (min)"; text <=> Quality.l-down; edited => { Quality.changed(); } }
+                            Field { label: "Ideal cycle (s/pc)"; text <=> Quality.l-cycle; edited => { Quality.changed(); } }
+                        }
+                        Row2 {
+                            Field { label: "Total parts"; text <=> Quality.l-total; edited => { Quality.changed(); } }
+                            Field { label: "Good parts"; text <=> Quality.l-good; edited => { Quality.changed(); } }
+                        }
+                        for k in Quality.oee: QKv { kv: k; }
+                        if Quality.oee-note != "": Note { text: Quality.oee-note; }
+                    }
+                    InCard {
+                        title: "Sigma level";
+                        Row2 {
+                            Field { label: "Defects"; text <=> Quality.l-defects; edited => { Quality.changed(); } }
+                            Field { label: "Units"; text <=> Quality.l-units; edited => { Quality.changed(); } }
+                            Field { label: "Opportunities / unit"; text <=> Quality.l-opp; edited => { Quality.changed(); } }
+                        }
+                        for k in Quality.sigma: QKv { kv: k; }
+                    }
+                }
+
+                // ECN
+                if Quality.section == 8: VerticalLayout {
+                    height: self.preferred-height;
+                    spacing: 10px;
+                    InCard {
+                        title: "Engineering change notice";
+                        Field { label: "ECN number"; text <=> Quality.e-number; input-type: InputType.text; edited => { Quality.changed(); } }
+                        Row2 {
+                            Field { label: "From revision"; text <=> Quality.e-from; input-type: InputType.text; edited => { Quality.changed(); } }
+                            Field { label: "To revision"; text <=> Quality.e-to; input-type: InputType.text; edited => { Quality.changed(); } }
+                        }
+                        Text { text: "What changes"; font-size: 10px; font-weight: 700; color: Theme.text-muted; }
+                        TextEdit { text <=> Quality.e-desc; height: 60px; font-size: 13px; edited => { Quality.changed(); } }
+                        Text { text: "Why"; font-size: 10px; font-weight: 700; color: Theme.text-muted; }
+                        TextEdit { text <=> Quality.e-why; height: 60px; font-size: 13px; edited => { Quality.changed(); } }
+                    }
+                    InCard {
+                        title: "Does the change need customer notification / PPAP?";
+                        Note { text: "Cases from AIAG PPAP section 3.1. Tick every one that applies; your customer's requirements can add more."; }
+                        for t[i] in Quality.triggers: Check { title: t; checked: Quality.triggers-on[i]; clicked => { Quality.toggle-trigger(i); } }
+                        Text {
+                            text: Quality.ecn-needed ? "Customer notification and PPAP needed before shipping" : "No notification case ticked";
+                            font-size: 11px;
+                            font-weight: 900;
+                            color: Quality.ecn-needed ? Theme.red : Theme.green;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                Cards { cards: Quality.cards; }
+                if Quality.section == 3: Cards { cards: Quality.cap-cards; }
+                if Quality.section == 3 && Quality.show-histogram: Image { source: Quality.histogram; height: 110px; image-fit: fill; }
+                if Quality.section != 8: Cards { cards: Quality.after; }
+                if Quality.section == 0 || Quality.section == 1 || Quality.section == 2 || Quality.section == 5 || Quality.section == 8: Button2 {
+                    text: Quality.section == 0 ? "Share control plan" : Quality.section == 1 ? "Share APQP checklist" : Quality.section == 2 ? "Share PSW + element list" : Quality.section == 5 ? "Share test plan" : "Share change notice";
+                    filled: true;
+                    font-size: 13px;
+                    height: 44px;
+                    clicked => { Quality.share(); }
+                }
+            }
+        }
+    }
+}

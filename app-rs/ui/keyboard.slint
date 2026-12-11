@@ -1,0 +1,34 @@
+// Lets the focused text box go once the on-screen keyboard has closed, so its cursor and handle disappear.
+//
+// A keyboard height of 0 alone does not mean "closed": while the keyboard slides open, Android first reports its
+// final height and then animates it up from 0. Releasing focus on that 0 closed the keyboard the moment it opened,
+// so nothing could be typed. Focus is released only after the keyboard has been open and has then stayed at 0
+// for a moment.
+export component KeyboardFocusRelease {
+    // How far the keyboard covers the window
+    in property <length> overlap;
+    callback release();
+
+    property <bool> was-open;
+
+    changed overlap => {
+        if (root.overlap > 40px) {
+            root.was-open = true;
+            settle.running = false;
+        } else if (root.overlap == 0 && root.was-open) {
+            settle.running = true;
+        }
+    }
+
+    settle := Timer {
+        interval: 500ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            if (root.overlap == 0) {
+                root.was-open = false;
+                root.release();
+            }
+        }
+    }
+}

@@ -1,12 +1,13 @@
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
+  alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
 }
 
 android {
-  namespace = "com.example"
+  namespace = "com.aistudio.aerofast.trmst"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
@@ -41,6 +42,7 @@ android {
 
   buildTypes {
     release {
+      isDebuggable = false
       isCrunchPngs = false
       // R8: shrink, optimize and obfuscate the Play build so decompiled code is hard to read or reuse
       isMinifyEnabled = true
@@ -72,6 +74,8 @@ android {
       // Lets a sandbox without Maven access run the Robolectric tests from a pre-fetched android-all jar:
       // set ROBOLECTRIC_DEPS_DIR to the folder holding it. Unset, Robolectric downloads as usual.
       all {
+        // JVM unit tests load the Rust engine built for this machine (cargo build --release --features jni)
+        it.systemProperty("java.library.path", rootProject.file("engine-rs/target/release").absolutePath)
         val roboDeps = System.getenv("ROBOLECTRIC_DEPS_DIR")
         if (!roboDeps.isNullOrBlank()) {
           it.systemProperty("robolectric.offline", "true")
@@ -113,8 +117,9 @@ dependencies {
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.core.ktx)
   implementation("androidx.security:security-crypto:1.1.0")
-  // On-device text recognition for the scanner when no Gemini key is set (model bundled, works offline)
-  implementation("com.google.mlkit:text-recognition:16.0.1")
+  // On-device text recognition: unbundled variant downloads the model via Play Services on first use,
+  // saving ~16 MB in the APK. Requires Google Play Services on the device.
+  implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
   // implementation(libs.androidx.datastore.preferences)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -126,6 +131,7 @@ dependencies {
   implementation(libs.converter.moshi)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
+  implementation(libs.kotlinx.serialization.json)
   implementation(libs.logging.interceptor)
   implementation(libs.moshi.kotlin)
   implementation(libs.okhttp)
