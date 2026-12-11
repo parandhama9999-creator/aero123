@@ -1,12 +1,10 @@
 # aerofast-engine (Rust)
 
-The AeroFast Pro calculation engine, ported from the Kotlin engine in
-`app/src/main/java/com/aistudio/aerofast/trmst/data`. This is phase 1: the engine as a
-standalone Rust library, proven to give the same answers as the Kotlin engine. Since phase 2 the
-Android app calculates with this library: `libaerofast_engine.so` is built for arm64-v8a,
-armeabi-v7a and x86_64, and the app's engine objects (`app/.../data/Engine.kt`) forward every
-call to it through one JNI function (`src/bridge.rs`, `src/jni_entry.rs`) with JSON arguments
-and answers. iOS can use the same library later.
+The AeroFast Pro calculation engine. The app (`../app-rs`) links it as a Rust library and calls it
+directly; it is compiled into the app's native library, so there is no separate engine library in
+the APK. The engine is a port of the Kotlin engine of the earlier Kotlin app
+(`app/src/main/java/com/aistudio/aerofast/trmst/data`, in git history up to commit 1c04b3d),
+proven to give the same answers. It also builds for iOS.
 
 ## What is ported
 
@@ -32,9 +30,9 @@ and answers. iOS can use the same library later.
 | `selection_filter` | SelectionFilter.kt |
 | `drawing_scan` | DrawingScan.kt, ExtractedFastenerSpec.kt, ShopDefaults.kt |
 
-Not ported, because they are not engine code: the AI services and JSON parsing
-(GeminiAiService, AiProviders, MediaAi), QuestionParser, OfflineKnowledge, and the Android
-storage classes (AppStateStore, AndroidPrefs, CustomMaterialStore).
+Not here, because they are not engine code: the AI services (GeminiAiService, AiProviders),
+QuestionParser, OfflineKnowledge and the Android storage classes (AppStateStore, AndroidPrefs,
+CustomMaterialStore). The app has its own versions of these in app-rs.
 
 ## How sameness is proven
 
@@ -57,25 +55,9 @@ storage classes (AppStateStore, AndroidPrefs, CustomMaterialStore).
 cargo test --release
 ```
 
-`app/src/test/.../RustEngineParityTest.kt` runs the same 900 golden parts through the app's own
-Kotlin functions, so the Kotlin types, the JSON and the JNI call are checked too:
-
-```
-cd engine-rs && cargo build --release --features jni && cd ..
-./gradlew :app:testDebugUnitTest --tests '*RustEngineParityTest*'
-```
-
-Build the phone libraries before building the APK:
-
-```
-cd engine-rs
-cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 24 -o ../app/src/main/jniLibs build --release --features jni
-```
-
-The golden data is fixed at the Kotlin engine as of this port. If the Kotlin engine changes,
-the same change has to be made in Rust; to re-check parity, restore the exporter from git
-history into a JVM test module and run it with `GOLDEN_DIR=<engine-rs/golden>`, then
-`python3 -I codegen/gen.py && cargo test --release`.
+The golden data records the Kotlin engine's answers as of the port (the exporter and that
+engine are in git history). A deliberate change to an engine result therefore shows up as a
+parity failure, and the affected golden cases have to be updated together with it.
 
 ## Notes
 

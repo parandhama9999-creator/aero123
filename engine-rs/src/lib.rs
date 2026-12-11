@@ -1,7 +1,8 @@
-//! AeroFast Pro fastener engineering engine: a Rust port of the Kotlin engine in the Android app.
-//! Every module mirrors one Kotlin file in app/src/main/java/com/aistudio/aerofast/trmst/data and is
-//! checked against the Kotlin engine's own results (see tests/parity.rs and golden/).
-#![deny(unsafe_code)]
+//! AeroFast Pro fastener engineering engine, used by the app in app-rs/. A port of the engine of the earlier
+//! Kotlin app: every module mirrors one Kotlin file of its `app/src/main/java/com/aistudio/aerofast/trmst/data`
+//! (in git history up to commit 1c04b3d) and is checked against that engine's own results (see tests/parity.rs
+//! and golden/).
+#![forbid(unsafe_code)]
 #![allow(non_camel_case_types, clippy::too_many_arguments)]
 
 pub mod jfmt;
@@ -27,10 +28,5 @@ pub mod quality;
 pub mod heading_animation;
 pub mod selection_filter;
 pub mod drawing_scan;
-pub mod bridge;
-// The only unsafe-attributed item: the exported JNI symbol (`#[no_mangle]`); no unsafe blocks.
-#[cfg(feature = "jni")]
-#[allow(unsafe_code)]
-mod jni_entry;
 
 pub use gen_enums::*;
